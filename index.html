@@ -1401,7 +1401,7 @@ function renderMonthView(ctx) {
   const table = el('table', { class: 'month-grid' });
   table.append(el('thead', {},
     el('tr', {}, ...['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => el('th', {}, d)))))
-  );
+  ;
 
   const tbody = el('tbody', {});
   const weeks = Math.ceil(days.length / 7);
