@@ -1,0 +1,1797 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PostProd Lite</title>
+<style>
+  * { box-sizing: border-box; }
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 0; background: #f4f5f7; color: #222; }
+  header { background: #1f2937; color: #fff; padding: 10px 16px; display: flex; gap: 12px; align-items: center; }
+  header h1 { font-size: 16px; margin: 0 12px 0 0; }
+  nav button { background: transparent; border: 1px solid #4b5563; color: #e5e7eb; padding: 6px 12px; border-radius: 4px; cursor: pointer; margin-right: 4px; }
+  nav button.active { background: #3b82f6; border-color: #3b82f6; color: #fff; }
+  .spacer { flex: 1; }
+  main { padding: 16px; max-width: 1400px; margin: 0 auto; }
+  section { background: #fff; border-radius: 6px; padding: 16px; margin-bottom: 16px; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+  h2 { font-size: 15px; margin: 0 0 12px; display: flex; align-items: center; gap: 8px; }
+  h3 { font-size: 13px; margin: 12px 0 8px; color: #4b5563; }
+  input, select, button, textarea { font: inherit; padding: 5px 8px; border: 1px solid #d1d5db; border-radius: 4px; }
+  input:focus, select:focus, textarea:focus { outline: 2px solid #93c5fd; border-color: #3b82f6; }
+  button { background: #3b82f6; color: #fff; border-color: #3b82f6; cursor: pointer; }
+  button.ghost { background: transparent; color: #3b82f6; }
+  button.danger { background: #ef4444; border-color: #ef4444; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  button.sm { padding: 3px 8px; font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid #e5e7eb; }
+  th { font-weight: 600; color: #4b5563; background: #f9fafb; }
+  tr:hover td { background: #f9fafb; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .row > * { min-width: 0; }
+  .row label { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: #4b5563; }
+  .chip { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; background: #e5e7eb; }
+  .chip.artist { background: #dbeafe; color: #1e40af; }
+  .chip.room { background: #fef3c7; color: #92400e; }
+  .chip.equipment { background: #e0e7ff; color: #3730a3; }
+  .chip.license { background: #dcfce7; color: #166534; }
+  .chip.status-draft { background: #e5e7eb; color: #374151; }
+  .chip.status-issued { background: #dbeafe; color: #1e40af; }
+  .chip.status-partially-paid { background: #fef3c7; color: #92400e; }
+  .chip.status-paid { background: #dcfce7; color: #166534; }
+  .chip.status-void { background: #fee2e2; color: #991b1b; }
+  .err { color: #b91c1c; font-size: 12px; min-height: 16px; }
+  .muted { color: #6b7280; font-size: 12px; }
+  .totals { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; max-width: 360px; margin-left: auto; }
+  .totals .total-row { font-weight: 600; border-top: 1px solid #d1d5db; padding-top: 4px; }
+  .totals .balance-row { font-weight: 600; border-top: 1px solid #1f2937; padding-top: 4px; font-size: 15px; }
+  .empty { color: #9ca3af; font-style: italic; padding: 12px; text-align: center; }
+  .line-table input { width: 100%; }
+  .line-table td { padding: 3px; }
+  .invoice-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .invoice-head h2 { margin: 0; }
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.45);
+                   display: flex; align-items: center; justify-content: center;
+                   z-index: 1000; padding: 16px; }
+  .modal { background: #fff; border-radius: 8px; padding: 20px;
+           width: 100%; max-width: 560px; max-height: 90vh; overflow: auto;
+           box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+  .modal.modal-lg { max-width: 720px; }
+  .modal h2 { margin: 0 0 16px; font-size: 16px; }
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } }
+  .form-grid label { display: flex; flex-direction: column; gap: 4px;
+                     font-size: 12px; color: #4b5563; }
+  .form-grid label.full { grid-column: 1 / -1; }
+  .form-grid input, .form-grid textarea { padding: 6px 8px; }
+  .form-grid textarea { resize: vertical; min-height: 70px; font: inherit; }
+  .form-grid .req { color: #dc2626; margin-left: 2px; }
+  .input-prefix { display: flex; align-items: stretch;
+                  border: 1px solid #d1d5db; border-radius: 4px;
+                  overflow: hidden; background: #fff; }
+  .input-prefix span { padding: 6px 10px; background: #f9fafb;
+                       border-right: 1px solid #d1d5db; color: #4b5563;
+                       font-size: 13px; display: flex; align-items: center; }
+  .input-prefix input { border: none; border-radius: 0; flex: 1; min-width: 0; }
+  .input-prefix input:focus { outline: none; }
+  .input-prefix:focus-within { outline: 2px solid #93c5fd; border-color: #3b82f6; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; }
+  .form-help { font-size: 11px; color: #6b7280; margin-top: 2px; }
+
+  .sched-toolbar { display: flex; gap: 12px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .sched-view-toggle { display: inline-flex; border: 1px solid #d1d5db; border-radius: 4px; overflow: hidden; }
+  .sched-view-toggle button { border: none; border-radius: 0; background: #fff; color: #4b5563; padding: 5px 12px; }
+  .sched-view-toggle button.active { background: #3b82f6; color: #fff; }
+  .sched-nav { display: inline-flex; gap: 4px; align-items: center; }
+  .sched-date-display { font-weight: 600; min-width: 220px; text-align: center; }
+  .week-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .week-grid th { background: #f9fafb; border: 1px solid #e5e7eb; padding: 6px; font-size: 12px; }
+  .week-grid th.week-day { text-align: center; cursor: pointer; }
+  .week-grid th.week-day:hover { background: #eff6ff; }
+  .week-grid th.week-today { background: #dbeafe; color: #1e40af; }
+  .week-grid td { border: 1px solid #e5e7eb; vertical-align: top; padding: 4px; }
+  .week-grid td.week-resource { background: #f9fafb; font-weight: 500; width: 120px; font-size: 12px; }
+  .week-grid td.week-cell { cursor: pointer; height: 120px; }
+  .week-grid td.week-cell:hover { background: #f0f9ff; }
+  .week-booking { padding: 3px 5px; margin-bottom: 3px; border-radius: 3px; font-size: 11px;
+                  background: #3b82f6; color: #fff; cursor: pointer;
+                  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .week-booking.status-first_hold  { background: #f59e0b; }
+  .week-booking.status-second_hold { background: #a855f7; }
+  .week-booking.status-confirmed   { background: #3b82f6; }
+  .week-booking.status-in_progress { background: #10b981; }
+  .week-booking.status-done        { background: #6b7280; }
+  .day-grid { overflow-x: auto; }
+  .day-inner { min-width: 900px; }
+  .day-header { display: flex; border-bottom: 1px solid #e5e7eb; }
+  .day-header-res { width: 120px; padding: 6px; background: #f9fafb; font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .day-header-hours { flex: 1; display: flex; }
+  .day-header-hour { flex: 1; padding: 6px 0 6px 4px; font-size: 11px; color: #6b7280; border-left: 1px solid #f3f4f6; }
+  .day-row { display: flex; border-bottom: 1px solid #e5e7eb; }
+  .day-row-res { width: 120px; padding: 6px; background: #f9fafb; font-size: 12px; font-weight: 500; flex-shrink: 0; }
+  .day-row-timeline { flex: 1; position: relative; height: 60px; cursor: pointer; }
+  .day-hour-line { position: absolute; top: 0; bottom: 0; width: 1px; background: #f3f4f6; pointer-events: none; }
+  .day-booking { position: absolute; top: 8px; bottom: 8px; padding: 4px 6px; border-radius: 3px;
+                 font-size: 11px; cursor: pointer; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
+                 background: #3b82f6; color: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+  .day-booking.status-first_hold  { background: #f59e0b; }
+  .day-booking.status-second_hold { background: #a855f7; }
+  .day-booking.status-confirmed   { background: #3b82f6; }
+  .day-booking.status-in_progress { background: #10b981; }
+  .day-booking.status-done        { background: #6b7280; }
+  .month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+  .month-grid th { background: #f9fafb; border: 1px solid #e5e7eb; padding: 6px; text-align: center; font-size: 12px; }
+  .month-grid td { border: 1px solid #e5e7eb; vertical-align: top; padding: 4px; height: 100px; cursor: pointer; }
+  .month-grid td.month-cell:hover { background: #f0f9ff; }
+  .month-grid td.month-other { background: #f9fafb; color: #9ca3af; }
+  .month-grid td.month-today { background: #eff6ff; }
+  .month-day-num { font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+  .month-booking { font-size: 10px; padding: 2px 4px; margin-bottom: 2px; border-radius: 2px;
+                   background: #3b82f6; color: #fff; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+                   cursor: pointer; }
+  .month-booking.status-first_hold  { background: #f59e0b; }
+  .month-booking.status-second_hold { background: #a855f7; }
+  .month-booking.status-confirmed   { background: #3b82f6; }
+  .month-booking.status-in_progress { background: #10b981; }
+  .month-booking.status-done        { background: #6b7280; }
+  .month-more { font-size: 10px; color: #6b7280; font-style: italic; padding-left: 2px; }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>PostProd Lite</h1>
+  <nav id="nav"></nav>
+  <div class="spacer"></div>
+  <button class="sm ghost" id="btn-export">Export JSON</button>
+  <label class="sm ghost" style="cursor:pointer;padding:3px 8px;border:1px solid #4b5563;border-radius:4px;">
+    Import <input type="file" id="btn-import" accept=".json" hidden>
+  </label>
+</header>
+
+<main id="app"></main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+'use strict';
+
+// =========================================================================
+// 1. Supabase client — your project URL + publishable key
+// =========================================================================
+const SUPABASE_URL      = 'https://fhxjnyrbxmfqadgbarjf.supabase.co';
+const SUPABASE_ANON_KEY = 'sb_publishable_WyUOK_RmEglRjcOYJArqrA_1imwwE1_';
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+// =========================================================================
+// 2. UUIDv7
+// =========================================================================
+function uuidv7() {
+  const ts = Date.now();
+  const b = new Uint8Array(16);
+  crypto.getRandomValues(b);
+  b[0] = (ts / 2**40) & 0xff;
+  b[1] = (ts / 2**32) & 0xff;
+  b[2] = (ts / 2**24) & 0xff;
+  b[3] = (ts / 2**16) & 0xff;
+  b[4] = (ts / 2**8)  & 0xff;
+  b[5] =  ts          & 0xff;
+  b[6] = (b[6] & 0x0f) | 0x70;
+  b[8] = (b[8] & 0x3f) | 0x80;
+  const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
+  return `${h.slice(0,8)}-${h.slice(8,12)}-${h.slice(12,16)}-${h.slice(16,20)}-${h.slice(20)}`;
+}
+
+// =========================================================================
+// 3. Data layer
+// =========================================================================
+const STORES = [
+  'clients','client_contacts','resource_roles','resources',
+  'tax_rates','rate_cards','rate_items','projects','bookings',
+  'invoices','invoice_lines','invoice_payments','settings'
+];
+
+async function getAll(store) {
+  const { data, error } = await sb.from(store).select('*');
+  if (error) { console.error(error); return []; }
+  return data || [];
+}
+async function get(store, id) {
+  const { data, error } = await sb.from(store).select('*').eq('id', id).maybeSingle();
+  if (error) { console.error(error); return null; }
+  return data;
+}
+async function put(store, obj) {
+  if (!obj.id) obj.id = uuidv7();
+  const { data, error } = await sb.from(store).upsert(obj).select().single();
+  if (error) throw error;
+  return data;
+}
+async function del(store, id) {
+  const { error } = await sb.from(store).delete().eq('id', id);
+  if (error) throw error;
+}
+
+// =========================================================================
+// 4. Money & formatting
+// =========================================================================
+const money = n => Math.round((n + Number.EPSILON) * 100) / 100;
+const fmt   = n => '$' + (n ?? 0).toFixed(2);
+function fmtSym(sym, n) { return sym + (n ?? 0).toFixed(2); }
+function fmtPct(r) {
+  const n = (r || 0) * 100;
+  return (Number.isInteger(n) ? n : n.toFixed(2)) + '%';
+}
+
+// =========================================================================
+// 5. Phone normalization
+// =========================================================================
+function normalizePhoneUS(input) {
+  if (!input || !input.trim()) return { display: '', e164: '', country: '', valid: true };
+  const raw = input.trim();
+  if (raw.startsWith('+')) {
+    const digits = raw.slice(1).replace(/\D/g, '');
+    if (digits.length >= 8 && digits.length <= 15)
+      return { display: raw, e164: '+' + digits, country: 'intl', valid: true };
+    return { display: raw, e164: '', country: 'intl', valid: false };
+  }
+  let digits = raw.replace(/\D/g, '');
+  if (digits.length === 11 && digits.startsWith('1')) digits = digits.slice(1);
+  if (digits.length === 10) {
+    return {
+      display: `(${digits.slice(0,3)}) ${digits.slice(3,6)}-${digits.slice(6)}`,
+      e164: '+1' + digits, country: 'US', valid: true
+    };
+  }
+  return { display: raw, e164: '', country: 'US', valid: false };
+}
+
+// =========================================================================
+// 6. Pricing engine
+// =========================================================================
+function discountAmount(base, d) {
+  if (!d || !d.value || d.value <= 0) return 0;
+  const raw = d.type === 'percentage' ? base * (d.value / 100) : d.value;
+  return money(Math.min(base, raw));
+}
+function calculateLine(line) {
+  const subtotal = money((line.quantity || 0) * (line.unit_rate || 0));
+  const discount = discountAmount(subtotal, line.discount || null);
+  const net      = money(subtotal - discount);
+  const tax      = money(net * ((line.tax_rate || 0) / 100));
+  return { subtotal, discount, net, tax, total: money(net + tax) };
+}
+function calculateInvoice(lines, invoiceDiscount) {
+  const priced = lines.map(calculateLine);
+  const subtotal        = money(priced.reduce((s, l) => s + l.subtotal, 0));
+  const lineDiscountTot = money(priced.reduce((s, l) => s + l.discount, 0));
+  const netBeforeInvDis = money(subtotal - lineDiscountTot);
+  const invDis          = discountAmount(netBeforeInvDis, invoiceDiscount || null);
+  let rem = invDis, taxTotal = 0;
+  const finalLines = priced.map((l, i) => {
+    const alloc = netBeforeInvDis === 0 ? 0
+      : i === priced.length - 1 ? rem
+      : money(invDis * (l.net / netBeforeInvDis));
+    rem = money(rem - alloc);
+    const taxable = money(l.net - alloc);
+    const tax     = money(taxable * ((lines[i].tax_rate || 0) / 100));
+    taxTotal = money(taxTotal + tax);
+    return { ...l, invoice_discount_alloc: alloc, tax, total: money(taxable + tax) };
+  });
+  return {
+    subtotal,
+    line_discount_total: lineDiscountTot,
+    invoice_discount:    invDis,
+    discount_total:      money(lineDiscountTot + invDis),
+    tax_total:           taxTotal,
+    total:               money(netBeforeInvDis - invDis + taxTotal),
+    lines: finalLines
+  };
+}
+
+// =========================================================================
+// 7. Booking constants & helpers
+// =========================================================================
+const BOOKING_STATUSES = [
+  { value: 'first_hold',  label: '1st Hold' },
+  { value: 'second_hold', label: '2nd Hold' },
+  { value: 'confirmed',   label: 'Confirmed' },
+  { value: 'in_progress', label: 'In Progress' },
+  { value: 'done',        label: 'Done' }
+];
+const BOOKING_BLOCKING = ['first_hold', 'confirmed', 'in_progress'];
+
+function bookingStatusLabel(val) {
+  const found = BOOKING_STATUSES.find(s => s.value === val);
+  return found ? found.label : (val || '—');
+}
+function rangesOverlap(aS, aE, bS, bE) {
+  return Date.parse(aS) < Date.parse(bE) && Date.parse(bS) < Date.parse(aE);
+}
+async function createBooking(b) {
+  const excludeId = b.id || null;
+  if (BOOKING_BLOCKING.includes(b.status)) {
+    const existing = await getAll('bookings');
+    const conflict = existing.find(e =>
+      e.id !== excludeId &&
+      e.resource_id === b.resource_id &&
+      BOOKING_BLOCKING.includes(e.status) &&
+      rangesOverlap(e.starts_at, e.ends_at, b.starts_at, b.ends_at)
+    );
+    if (conflict) {
+      throw new Error(`That artist is already ${bookingStatusLabel(conflict.status)} for this time.`);
+    }
+  }
+  const row = { id: uuidv7(), created_at: new Date().toISOString(), ...b };
+  await put('bookings', row);
+  return row;
+}
+
+// =========================================================================
+// 8. Settings
+// =========================================================================
+const SETTINGS_ID = 'studio';
+async function getSettings() {
+  return (await get('settings', SETTINGS_ID)) || {
+    id: SETTINGS_ID, name: 'Your Studio', address: '', email: '',
+    phone: '', tax_id: '', logo: null, currency: '$',
+    footer_note: 'Thank you for your business.'
+  };
+}
+
+// =========================================================================
+// 9. Seed data (only on empty DB)
+// =========================================================================
+async function seed() {
+  if ((await getAll('resource_roles')).length) {
+    if (!(await get('settings', SETTINGS_ID))) {
+      await put('settings', {
+        id: SETTINGS_ID, name: 'Your Studio', address: '',
+        email: '', phone: '', tax_id: '', logo: null,
+        currency: '$', footer_note: 'Thank you for your business.'
+      });
+    }
+    return;
+  }
+  const roles = ['Producer','VFX Artist','Editor','Colorist','Sound Designer','Runner'];
+  for (const [i, name] of roles.entries()) {
+    await put('resource_roles', {
+      id: uuidv7(), name, department: null, is_active: true, sort_order: i
+    });
+  }
+  const tax20 = { id: uuidv7(), name: 'Standard 20%', rate: 0.20, is_active: true };
+  const tax0  = { id: uuidv7(), name: 'Zero-rated',  rate: 0.00, is_active: true };
+  await put('tax_rates', tax20);
+  await put('tax_rates', tax0);
+  const defaultCard = {
+    id: uuidv7(), name: 'Standard 2025', client_id: null,
+    currency: 'USD', is_default: true, is_active: true
+  };
+  await put('rate_cards', defaultCard);
+  const items = [
+    ['EDIT-HR',  'Editorial – hourly',       'hour',   95, 55, tax20.id],
+    ['VFX-HR',   'VFX Artist – hourly',      'hour',  110, 65, tax20.id],
+    ['COL-HR',   'Colorist – hourly',        'hour',  140, 80, tax20.id],
+    ['SND-HR',   'Sound Designer – hourly',  'hour',   90, 50, tax20.id],
+    ['SUITE-DAY','Color Suite – day',        'day',  1200, 400, tax20.id],
+    ['PROD-HR',  'Producer – hourly',        'hour',   85, 45, tax20.id],
+    ['DELIV-FIX','Delivery / Mastering',     'fixed', 300,  0, tax20.id]
+  ];
+  for (const [i, [code, desc, unit, rate, cost, taxId]] of items.entries()) {
+    await put('rate_items', {
+      id: uuidv7(), rate_card_id: defaultCard.id, item_code: code,
+      description: desc, unit, unit_rate: rate, cost_rate: cost,
+      tax_rate_id: taxId, is_active: true, sort_order: i
+    });
+  }
+  await put('settings', {
+    id: SETTINGS_ID, name: 'Your Studio', address: '',
+    email: '', phone: '', tax_id: '', logo: null,
+    currency: '$', footer_note: 'Thank you for your business.'
+  });
+}
+
+// =========================================================================
+// 10. State, DOM helpers, modal
+// =========================================================================
+const state = { tab: 'clients', editing: {} };
+const scheduleView = {
+  view: 'week',
+  date: new Date().toISOString().slice(0, 10),
+  filter: ''
+};
+
+const el = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === 'class') e.className = v;
+    else if (k.startsWith('on')) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, '');
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  for (const k of kids.flat()) if (k != null) e.append(k.nodeType ? k : document.createTextNode(k));
+  return e;
+};
+
+function rerender() {
+  document.querySelectorAll('#nav button').forEach(b =>
+    b.classList.toggle('active', b.dataset.tab === state.tab));
+  const app = document.getElementById('app');
+  app.innerHTML = '';
+  ({ clients: renderClients, resources: renderResources, jobs: renderJobs,
+     schedule: renderSchedule, rates: renderRates, invoices: renderInvoices,
+     settings: renderSettings
+  })[state.tab](app);
+}
+
+document.getElementById('nav').append(...[
+  ['clients','Clients'],['resources','Resources'],['jobs','Jobs'],
+  ['schedule','Schedule'],['rates','Rate Cards'],['invoices','Invoices'],
+  ['settings','Settings']
+].map(([tab,label]) =>
+  el('button', { 'data-tab': tab, onclick: () => { state.tab = tab; rerender(); } }, label)
+));
+
+function openModal(title, buildForm, onSubmit, opts = {}) {
+  document.querySelector('.modal-overlay')?.remove();
+  const overlay = el('div', { class: 'modal-overlay' });
+  const dialog = el('div', { class: 'modal' + (opts.wide ? ' modal-lg' : '') });
+  dialog.append(el('h2', {}, title));
+  dialog.append(buildForm());
+  const close = () => {
+    overlay.remove();
+    document.removeEventListener('keydown', escHandler);
+  };
+  const escHandler = e => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', escHandler);
+  overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
+  dialog.append(el('div', { class: 'modal-actions' },
+    el('button', { class: 'ghost', onclick: close }, 'Cancel'),
+    el('button', { onclick: async () => {
+      const result = await onSubmit();
+      if (result === false) return;
+      close();
+      rerender();
+    }}, 'Save')
+  ));
+  overlay.append(dialog);
+  document.body.append(overlay);
+  setTimeout(() => dialog.querySelector('input, textarea, select')?.focus(), 50);
+}
+
+// =========================================================================
+// 11. Date helpers
+// =========================================================================
+function ymdLocal(date) {
+  const d = date instanceof Date ? date : new Date(date);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+function startOfWeekMonday(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  const day = d.getDay();
+  const diff = day === 0 ? -6 : 1 - day;
+  d.setDate(d.getDate() + diff);
+  return d;
+}
+function addDays(date, n) {
+  const d = new Date(date);
+  d.setDate(d.getDate() + n);
+  return d;
+}
+function isSameDay(a, b) {
+  return a.getFullYear() === b.getFullYear()
+      && a.getMonth() === b.getMonth()
+      && a.getDate() === b.getDate();
+}
+function bookingOverlapsDay(booking, dayDate) {
+  const dayStart = new Date(dayDate); dayStart.setHours(0, 0, 0, 0);
+  const dayEnd = new Date(dayDate); dayEnd.setHours(23, 59, 59, 999);
+  return new Date(booking.starts_at) < dayEnd && new Date(booking.ends_at) > dayStart;
+}
+function fmtDayShort(d) {
+  return d.toLocaleDateString('en-US', { weekday: 'short', day: 'numeric' });
+}
+function fmtTimeShort(d) {
+  if (typeof d === 'string') d = new Date(d);
+  const h = d.getHours();
+  const m = d.getMinutes();
+  const ampm = h >= 12 ? 'p' : 'a';
+  const h12 = h % 12 || 12;
+  return m === 0 ? `${h12}${ampm}` : `${h12}:${String(m).padStart(2, '0')}${ampm}`;
+}
+function toLocalInput(isoOrDate) {
+  if (!isoOrDate) return '';
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
+  if (isNaN(d.getTime())) return '';
+  const pad = n => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+function weekRangeLabel(startMonday) {
+  const end = addDays(startMonday, 6);
+  const sameMonth = startMonday.getMonth() === end.getMonth() && startMonday.getFullYear() === end.getFullYear();
+  if (sameMonth) {
+    return `${startMonday.toLocaleDateString('en-US', { month: 'short' })} ${startMonday.getDate()}–${end.getDate()}, ${startMonday.getFullYear()}`;
+  }
+  if (startMonday.getFullYear() === end.getFullYear()) {
+    return `${startMonday.toLocaleDateString('en-US', { month: 'short' })} ${startMonday.getDate()} – ${end.toLocaleDateString('en-US', { month: 'short' })} ${end.getDate()}, ${startMonday.getFullYear()}`;
+  }
+  return `${startMonday.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })} – ${end.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}`;
+}
+// Booking → display label using project_id lookup, or legacy project_name
+function bookingProjectLabel(b, projectById) {
+  if (b.project_id && projectById && projectById[b.project_id]) {
+    const p = projectById[b.project_id];
+    return `${p.job_number} — ${p.name}`;
+  }
+  if (b.project_name) return b.project_name;
+  return '—';
+}
+
+// =========================================================================
+// 12. Clients + Client Detail View
+// =========================================================================
+async function renderClients(app) {
+  const [clients, contacts] = await Promise.all([getAll('clients'), getAll('client_contacts')]);
+  const primaryByClient = {};
+  for (const ct of contacts) {
+    if (ct.is_primary && ct.client_id) primaryByClient[ct.client_id] = ct;
+  }
+  const contactNameFor = (c) => primaryByClient[c.id]?.name ?? c.contact_name ?? null;
+
+  const openClientForm = (existing) => {
+    const isEdit = !!existing;
+    const c = existing || {};
+    const primary = existing ? (primaryByClient[existing.id] || null) : null;
+
+    openModal(isEdit ? 'Edit Client' : 'New Client', () => {
+      const form = el('div', { class: 'form-grid' });
+      form.append(
+        el('label', { class: 'full' },
+          el('span', {}, 'Company Name', el('span', { class: 'req' }, '*')),
+          el('input', { id: 'cf-company', value: c.name || '', placeholder: 'Acme Post' })),
+        el('label', {}, 'Contact Name',
+          el('input', { id: 'cf-contact', value: primary?.name || '', placeholder: 'Jane Doe' })),
+        el('label', {}, 'Email',
+          el('input', { id: 'cf-email', type: 'email', value: c.billing_email || '', placeholder: 'jane@acme.com' })),
+        el('label', {}, 'Phone Number',
+          el('input', { id: 'cf-phone', type: 'tel', value: c.phone || '', placeholder: '(555) 123-4567',
+            onblur: e => {
+              const p = normalizePhoneUS(e.target.value);
+              if (p.valid && e.target.value.trim()) e.target.value = p.display;
+            } }),
+          el('div', { class: 'form-help' }, 'US format. Prefix with + for international.')),
+        el('label', {}, 'Default Rate (for Quotes)',
+          el('div', { class: 'input-prefix' }, el('span', {}, '$'),
+            el('input', { id: 'cf-rate', type: 'number', step: '0.01', min: '0',
+              value: c.default_rate ?? '', placeholder: '95.00' })),
+          el('div', { class: 'form-help' }, 'Starting hourly rate for quick quotes.')),
+        el('label', { class: 'full' }, 'Notes',
+          el('textarea', { id: 'cf-notes', rows: 4,
+            placeholder: 'Payment terms, billing address, PO requirements, etc.' }, c.notes || ''))
+      );
+      form.append(el('div', { id: 'cf-err', class: 'err' }));
+      return form;
+    }, async () => {
+      const errBox = document.getElementById('cf-err'); errBox.textContent = '';
+      const company   = document.getElementById('cf-company').value.trim();
+      const contactNm = document.getElementById('cf-contact').value.trim();
+      const email     = document.getElementById('cf-email').value.trim();
+      const phoneRaw  = document.getElementById('cf-phone').value.trim();
+      const rateRaw   = document.getElementById('cf-rate').value;
+      const notes     = document.getElementById('cf-notes').value.trim();
+      if (!company) { errBox.textContent = 'Company name is required.'; return false; }
+      if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+        errBox.textContent = 'Email address looks invalid.'; return false;
+      }
+      let phoneDisplay = '', phoneE164 = '';
+      if (phoneRaw) {
+        const p = normalizePhoneUS(phoneRaw);
+        if (!p.valid) { errBox.textContent = 'Phone number is invalid.'; return false; }
+        phoneDisplay = p.display; phoneE164 = p.e164;
+      }
+      let defaultRate = null;
+      if (rateRaw !== '') {
+        const r = parseFloat(rateRaw);
+        if (isNaN(r) || r < 0) { errBox.textContent = 'Default rate must be non-negative.'; return false; }
+        defaultRate = money(r);
+      }
+      const record = {
+        id: c.id || uuidv7(), name: company,
+        billing_email: email || null,
+        phone: phoneDisplay || null,
+        phone_e164: phoneE164 || null,
+        default_rate: defaultRate,
+        notes: notes || null,
+        currency: c.currency || 'USD',
+        payment_terms_days: c.payment_terms_days ?? 30,
+        status: c.status || 'active',
+        created_at: c.created_at || new Date().toISOString()
+      };
+      await put('clients', record);
+      if (contactNm) {
+        if (primary) { primary.name = contactNm; await put('client_contacts', primary); }
+        else {
+          await put('client_contacts', {
+            id: uuidv7(), client_id: record.id, name: contactNm,
+            email: null, phone: null, role: null, is_primary: true,
+            created_at: new Date().toISOString()
+          });
+        }
+      } else if (primary) {
+        await del('client_contacts', primary.id);
+      }
+    });
+  };
+
+  // Detail view mode
+  if (state.editing.clientId) {
+    const client = clients.find(c => c.id === state.editing.clientId);
+    if (client) {
+      await renderClientDetail(app, client, primaryByClient[client.id], openClientForm);
+      return;
+    }
+    state.editing.clientId = null;
+  }
+
+  const openDetail = (c) => { state.editing.clientId = c.id; rerender(); };
+
+  const card = el('section', {},
+    el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;' },
+      'Clients',
+      el('button', { onclick: () => openClientForm(null) }, '+ New Client')
+    ),
+    clients.length ? el('table', {},
+      el('tr', {}, ...['Company','Contact','Email','Phone','Default Rate','Actions'].map(h => el('th', {}, h))),
+      ...clients.map(c => el('tr', {},
+        el('td', { title: c.notes || '', style: 'cursor:pointer;color:#3b82f6;', onclick: () => openDetail(c) }, c.name),
+        el('td', {}, contactNameFor(c) || '—'),
+        el('td', {}, c.billing_email || '—'),
+        el('td', {}, c.phone || '—'),
+        el('td', {}, c.default_rate != null ? fmt(c.default_rate) + '/hr' : '—'),
+        el('td', {},
+          el('button', { class: 'sm ghost', onclick: () => openDetail(c) }, 'View'),
+          el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: () => openClientForm(c) }, 'Edit'),
+          el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+            if (!confirm(`Delete ${c.name}?`)) return;
+            for (const ct of await getAll('client_contacts'))
+              if (ct.client_id === c.id) await del('client_contacts', ct.id);
+            await del('clients', c.id);
+            rerender();
+          }}, 'Delete'))
+      ))
+    ) : el('div', { class: 'empty' }, 'No clients yet. Click "New Client" to add one.')
+  );
+  app.append(card);
+}
+
+async function renderClientDetail(app, client, primaryContact, openClientForm) {
+  const [bookings, resources, roles, projects] = await Promise.all([
+    getAll('bookings'), getAll('resources'), getAll('resource_roles'), getAll('projects')
+  ]);
+  const resById  = Object.fromEntries(resources.map(r => [r.id, r]));
+  const roleById = Object.fromEntries(roles.map(r => [r.id, r]));
+  const projectById = Object.fromEntries(projects.map(p => [p.id, p]));
+
+  const clientBookings = bookings
+    .filter(b => b.client_id === client.id)
+    .sort((a, b) => Date.parse(b.starts_at) - Date.parse(a.starts_at));
+
+  // Aggregate resources worked with
+  const resourceMap = new Map();
+  for (const b of clientBookings) {
+    const r = resById[b.resource_id];
+    if (!r) continue;
+    const hours = (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 3600000;
+    const existing = resourceMap.get(b.resource_id);
+    if (existing) {
+      existing.count += 1;
+      existing.hours += hours;
+      if (Date.parse(b.starts_at) > Date.parse(existing.lastBooking)) {
+        existing.lastBooking = b.starts_at;
+      }
+    } else {
+      resourceMap.set(b.resource_id, { resource: r, count: 1, hours, lastBooking: b.starts_at });
+    }
+  }
+  const workedWith = [...resourceMap.values()].sort((a, b) => b.count - a.count);
+
+  const openBookingEdit = async (booking) => {
+    const [bookingsAll, clientsAll, contactsAll, resourcesAll, rolesAll, cardsAll, rateItemsAll, taxesAll, projectsAll] = await Promise.all([
+      getAll('bookings'), getAll('clients'), getAll('client_contacts'),
+      getAll('resources'), getAll('resource_roles'), getAll('rate_cards'),
+      getAll('rate_items'), getAll('tax_rates'), getAll('projects')
+    ]);
+    openBookingForm(booking, null, {
+      bookings: bookingsAll, clients: clientsAll, contacts: contactsAll,
+      resources: resourcesAll, roles: rolesAll, cards: cardsAll,
+      rateItems: rateItemsAll, taxes: taxesAll, projects: projectsAll
+    });
+  };
+
+  const header = el('div', { style: 'display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;' },
+    el('button', { class: 'ghost', onclick: () => { state.editing.clientId = null; rerender(); } }, '← Back to Clients'),
+    el('h2', { style: 'margin:0;' }, client.name),
+    el('div', { class: 'spacer' }),
+    el('button', { onclick: () => openClientForm(client) }, 'Edit Client'),
+    el('button', { class: 'danger', onclick: async () => {
+      if (!confirm(`Delete ${client.name}?`)) return;
+      for (const ct of await getAll('client_contacts'))
+        if (ct.client_id === client.id) await del('client_contacts', ct.id);
+      await del('clients', client.id);
+      state.editing.clientId = null;
+      rerender();
+    }}, 'Delete Client')
+  );
+
+  const infoCard = el('section', {},
+    el('h3', { style: 'margin-top:0' }, 'Client Information'),
+    el('div', { class: 'form-grid' },
+      el('label', {}, 'Company Name', el('input', { value: client.name || '', readonly: true })),
+      el('label', {}, 'Contact Name',
+        el('input', { value: primaryContact?.name || client.contact_name || '', readonly: true })),
+      el('label', {}, 'Email', el('input', { value: client.billing_email || '', readonly: true })),
+      el('label', {}, 'Phone', el('input', { value: client.phone || '', readonly: true })),
+      el('label', {}, 'Default Rate (for Quotes)',
+        el('input', { value: client.default_rate != null ? fmt(client.default_rate) + '/hr' : '—', readonly: true })),
+      el('label', {}, 'Payment Terms',
+        el('input', { value: (client.payment_terms_days ?? 30) + ' days', readonly: true })),
+      el('label', {}, 'Status', el('input', { value: client.status || 'active', readonly: true })),
+      el('label', {}, 'Client Since',
+        el('input', { value: client.created_at ? new Date(client.created_at).toLocaleDateString() : '—', readonly: true })),
+      el('label', { class: 'full' }, 'Notes',
+        el('textarea', { rows: 3, readonly: true }, client.notes || ''))
+    )
+  );
+
+  const jobsCard = el('section', {},
+    el('h3', { style: 'margin-top:0' }, `Jobs (${clientBookings.length})`),
+    clientBookings.length ? el('table', {},
+      el('tr', {}, ...['Project','Artist','Start','End','Status','Deliverables'].map(h => el('th', {}, h))),
+      ...clientBookings.map(b => el('tr', {},
+        el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => openBookingEdit(b) },
+          bookingProjectLabel(b, projectById)),
+        el('td', {}, resById[b.resource_id]?.name || '—'),
+        el('td', {}, new Date(b.starts_at).toLocaleDateString()),
+        el('td', {}, new Date(b.ends_at).toLocaleDateString()),
+        el('td', {}, bookingStatusLabel(b.status)),
+        el('td', { title: b.deliverables || '' },
+          b.deliverables
+            ? (b.deliverables.length > 50 ? b.deliverables.slice(0, 50) + '…' : b.deliverables)
+            : '—')
+      ))
+    ) : el('div', { class: 'empty' }, 'No jobs yet for this client.')
+  );
+
+  const artistsCard = el('section', {},
+    el('h3', { style: 'margin-top:0' }, `Artists & Resources Worked With (${workedWith.length})`),
+    workedWith.length ? el('table', {},
+      el('tr', {}, ...['Resource','Type','Role','Jobs','Total Hours','Last Booking'].map(h => el('th', {}, h))),
+      ...workedWith.map(w => el('tr', {},
+        el('td', {}, w.resource.name),
+        el('td', {}, el('span', { class: 'chip ' + w.resource.type }, w.resource.type)),
+        el('td', {}, w.resource.role_label || (w.resource.role_id && roleById[w.resource.role_id]?.name) || '—'),
+        el('td', {}, w.count),
+        el('td', {}, w.hours.toFixed(1)),
+        el('td', {}, new Date(w.lastBooking).toLocaleDateString())
+      ))
+    ) : el('div', { class: 'empty' }, 'No resources booked yet.')
+  );
+
+  app.append(header);
+  app.append(infoCard);
+  app.append(jobsCard);
+  app.append(artistsCard);
+}
+
+// =========================================================================
+// 13. Resources
+// =========================================================================
+async function renderResources(app) {
+  const [resources, roles] = await Promise.all([getAll('resources'), getAll('resource_roles')]);
+  const roleById = Object.fromEntries(roles.map(r => [r.id, r]));
+
+  const openResourceForm = (existing) => {
+    const isEdit = !!existing;
+    const r = existing || {};
+    const currentRoleId = r.role_id || '';
+
+    openModal(isEdit ? 'Edit Resource' : 'New Resource', () => {
+      const form = el('div', { class: 'form-grid' });
+      form.append(
+        el('label', {}, 'Type',
+          el('select', { id: 'r-type' },
+            ...['artist','room','equipment','license'].map(t =>
+              el('option', { value: t, selected: r.type === t }, t)))),
+        el('label', {}, 'Name',
+          el('input', { id: 'r-name', value: r.name || '', placeholder: 'Jane Doe' })),
+        el('label', {}, 'Role',
+          el('select', { id: 'r-role' },
+            el('option', { value: '' }, '—'),
+            ...roles.map(ro => el('option', { value: ro.id, selected: currentRoleId === ro.id }, ro.name))),
+          el('div', { class: 'form-help' }, 'Only used when type = artist.')),
+        el('label', {}, 'Role label (optional)',
+          el('input', { id: 'r-label', value: r.role_label || '', placeholder: 'Senior Colorist' })),
+        el('label', {}, 'Active',
+          el('select', { id: 'r-active' },
+            el('option', { value: 'true',  selected: r.is_active !== false }, 'yes'),
+            el('option', { value: 'false', selected: r.is_active === false }, 'no'))),
+        el('label', {}, 'Schedulable',
+          el('select', { id: 'r-schedulable' },
+            el('option', { value: 'true',  selected: r.is_schedulable !== false }, 'yes'),
+            el('option', { value: 'false', selected: r.is_schedulable === false }, 'no')))
+      );
+      form.append(el('div', { id: 'r-err', class: 'err' }));
+      return form;
+    }, async () => {
+      const errBox = document.getElementById('r-err'); errBox.textContent = '';
+      const name = document.getElementById('r-name').value.trim();
+      if (!name) { errBox.textContent = 'Name is required.'; return false; }
+      const type = document.getElementById('r-type').value;
+      const roleId = type === 'artist' ? (document.getElementById('r-role').value || null) : null;
+      await put('resources', {
+        ...r, id: r.id || uuidv7(),
+        type, name, role_id: roleId,
+        role_label: document.getElementById('r-label').value.trim() || null,
+        is_active: document.getElementById('r-active').value === 'true',
+        is_schedulable: document.getElementById('r-schedulable').value === 'true',
+        created_at: r.created_at || new Date().toISOString()
+      });
+    });
+  };
+
+  const card = el('section', {},
+    el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;' },
+      'Resources',
+      el('button', { onclick: () => openResourceForm(null) }, '+ New Resource')
+    ),
+    resources.length ? el('table', {},
+      el('tr', {}, ...['Type','Name','Role','Active','Actions'].map(h => el('th', {}, h))),
+      ...resources.map(r => el('tr', {},
+        el('td', {}, el('span', { class: 'chip ' + r.type }, r.type)),
+        el('td', {}, r.name),
+        el('td', {}, r.role_label || (r.role_id && roleById[r.role_id]?.name) || '—'),
+        el('td', {}, r.is_active ? 'yes' : 'no'),
+        el('td', {},
+          el('button', { class: 'sm ghost', onclick: () => openResourceForm(r) }, 'Edit'),
+          el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+            if (!confirm(`Delete "${r.name}"?`)) return;
+            await del('resources', r.id); rerender();
+          }}, 'Delete'))
+      ))
+    ) : el('div', { class: 'empty' }, 'No resources yet. Click "New Resource" to add one.')
+  );
+  app.append(card);
+}
+
+// =========================================================================
+// 14. Jobs — list view of bookings
+// =========================================================================
+async function renderJobs(app) {
+  const [bookings, clients, contacts, resources, roles, cards, rateItems, taxes, projects] = await Promise.all([
+    getAll('bookings'), getAll('clients'), getAll('client_contacts'),
+    getAll('resources'), getAll('resource_roles'), getAll('rate_cards'),
+    getAll('rate_items'), getAll('tax_rates'), getAll('projects')
+  ]);
+
+  const clientById  = Object.fromEntries(clients.map(c => [c.id, c]));
+  const resById     = Object.fromEntries(resources.map(r => [r.id, r]));
+  const projectById = Object.fromEntries(projects.map(p => [p.id, p]));
+
+  const data = { bookings, clients, contacts, resources, roles, cards, rateItems, taxes, projects };
+
+  const clientNameFor = (b) => b.client_id ? (clientById[b.client_id]?.name || '—') : '—';
+
+  const card = el('section', {},
+    el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;' },
+      'Jobs',
+      el('button', { onclick: () => openBookingForm(null, null, data) }, '+ New Job')
+    ),
+    bookings.length ? el('table', {},
+      el('tr', {}, ...['Project','Client','Artist','Start','End','Status','Actions'].map(h => el('th', {}, h))),
+      ...bookings.sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at))
+        .map(b => el('tr', {},
+          el('td', {}, bookingProjectLabel(b, projectById)),
+          el('td', {}, clientNameFor(b)),
+          el('td', {}, resById[b.resource_id]?.name || '—'),
+          el('td', {}, new Date(b.starts_at).toLocaleString()),
+          el('td', {}, new Date(b.ends_at).toLocaleString()),
+          el('td', {}, bookingStatusLabel(b.status)),
+          el('td', {},
+            el('button', { class: 'sm ghost', onclick: () => openBookingForm(b, null, data) }, 'Edit'),
+            el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+              if (!confirm(`Delete booking for "${bookingProjectLabel(b, projectById)}"?`)) return;
+              await del('bookings', b.id); rerender();
+            }}, 'Delete'))
+        ))
+    ) : el('div', { class: 'empty' }, 'No jobs yet. Click "New Job" to add one.')
+  );
+  app.append(card);
+}
+
+// =========================================================================
+// 15. Booking form (with project dropdown + inline new project)
+// =========================================================================
+function openBookingForm(existing, prefill, data) {
+  const { clients, contacts, resources, roles, cards, rateItems, taxes, projects } = data;
+  const artists = resources.filter(r => r.type === 'artist' && r.is_active && r.is_schedulable !== false);
+  const clientById = Object.fromEntries(clients.map(c => [c.id, c]));
+  const roleById   = Object.fromEntries(roles.map(r => [r.id, r]));
+  const taxById    = Object.fromEntries(taxes.map(t => [t.id, t]));
+
+  const isEdit = !!existing;
+  const b = existing || {};
+
+  if (!artists.length) {
+    alert('Add at least one artist resource first.');
+    state.tab = 'resources'; rerender(); return;
+  }
+
+  const prefillResourceId = prefill?.resource_id || b.resource_id || '';
+  const prefillDate = prefill?.date || null;
+  const prefillHour = prefill?.start_hour ?? null;
+
+  let startDefault = b.starts_at ? new Date(b.starts_at) : null;
+  let endDefault   = b.ends_at   ? new Date(b.ends_at)   : null;
+  if (!startDefault && prefillDate) {
+    startDefault = new Date(prefillDate + 'T00:00:00');
+    startDefault.setHours(prefillHour !== null ? prefillHour : 9, 0, 0, 0);
+    endDefault = new Date(startDefault.getTime() + 4 * 3600 * 1000);
+  }
+
+  let rateLines     = Array.isArray(b.rates) ? b.rates.map(r => ({ ...r })) : [];
+  let serviceFee    = b.service_fee || 0;
+  let discountType  = b.discount_type || '';
+  let discountValue = b.discount_value || 0;
+  let clientIdState = b.client_id || '';
+  let projectIdState = b.project_id || '';
+  let creatingNewProject = false;
+  let newProjectNameState = '';
+
+  const currentStatus = BOOKING_STATUSES.some(s => s.value === b.status)
+    ? b.status : 'first_hold';
+
+  openModal(isEdit ? 'Edit Booking' : 'New Booking', () => {
+    const form = el('div');
+
+    // ---- Client ----
+    form.append(el('h3', { style: 'margin-top:0' }, 'Client'));
+    const clientGrid = el('div', { class: 'form-grid' });
+    const clientSelect = el('select', { id: 'b-client', onchange: e => {
+      clientIdState = e.target.value;
+      projectIdState = '';
+      creatingNewProject = false;
+      newProjectNameState = '';
+      refreshProjectDropdown();
+      updateClientInfo();
+      renderRatesSection();
+    }},
+      el('option', { value: '' }, '— Select client —'),
+      ...clients.map(c => el('option', { value: c.id, selected: clientIdState === c.id }, c.name))
+    );
+    const newClientBtn = el('button', { type: 'button', class: 'sm ghost', onclick: () => {
+      const fields = document.getElementById('b-new-client-fields');
+      fields.style.display = fields.style.display === 'none' ? 'block' : 'none';
+    }}, '+ New client');
+    clientGrid.append(
+      el('label', { class: 'full' }, el('span', {}, 'Client', el('span', { class: 'req' }, '*')),
+        el('div', { style: 'display:flex;gap:6px;' }, clientSelect, newClientBtn)),
+      el('label', {}, 'Contact', el('select', { id: 'b-contact' })),
+      el('label', {}, 'Phone',   el('input', { id: 'b-phone', readonly: true, placeholder: '—' })),
+      el('label', { class: 'full' }, 'Email',
+        el('input', { id: 'b-email', readonly: true, placeholder: '—' }))
+    );
+    form.append(clientGrid);
+
+    // Inline new client form
+    const newClientFields = el('div', {
+      id: 'b-new-client-fields', class: 'form-grid',
+      style: 'display:none;border:1px solid #e5e7eb;border-radius:4px;padding:12px;margin-top:8px;background:#fafafa;'
+    });
+    newClientFields.append(
+      el('label', { class: 'full' }, el('span', {}, 'Company Name', el('span', { class: 'req' }, '*')),
+        el('input', { id: 'b-nc-company', placeholder: 'Acme Post' })),
+      el('label', {}, 'Contact Name', el('input', { id: 'b-nc-contact', placeholder: 'Jane Doe' })),
+      el('label', {}, 'Email', el('input', { id: 'b-nc-email', type: 'email', placeholder: 'jane@acme.com' })),
+      el('label', {}, 'Phone', el('input', { id: 'b-nc-phone', type: 'tel', placeholder: '(555) 123-4567',
+        onblur: e => {
+          const p = normalizePhoneUS(e.target.value);
+          if (p.valid && e.target.value.trim()) e.target.value = p.display;
+        }})),
+      el('label', {}, 'Default Rate (for Quotes)',
+        el('div', { class: 'input-prefix' }, el('span', {}, '$'),
+          el('input', { id: 'b-nc-rate', type: 'number', step: '0.01', min: '0', placeholder: '95.00' }))),
+      el('label', { class: 'full' }, 'Notes',
+        el('textarea', { id: 'b-nc-notes', rows: 2 })),
+      el('div', { class: 'full', style: 'text-align:right;' },
+        el('button', { type: 'button', class: 'ghost', onclick: () => {
+          newClientFields.style.display = 'none';
+        }}, 'Cancel'),
+        el('button', { type: 'button', style: 'margin-left:6px;', onclick: async () => {
+          const company = document.getElementById('b-nc-company').value.trim();
+          if (!company) { alert('Company name is required.'); return; }
+          const email    = document.getElementById('b-nc-email').value.trim();
+          const phoneRaw = document.getElementById('b-nc-phone').value.trim();
+          const rateRaw  = document.getElementById('b-nc-rate').value;
+          let phoneDisplay = '', phoneE164 = '';
+          if (phoneRaw) {
+            const p = normalizePhoneUS(phoneRaw);
+            if (!p.valid) { alert('Phone is invalid.'); return; }
+            phoneDisplay = p.display; phoneE164 = p.e164;
+          }
+          const newClient = {
+            id: uuidv7(), name: company,
+            billing_email: email || null,
+            phone: phoneDisplay || null,
+            phone_e164: phoneE164 || null,
+            default_rate: rateRaw !== '' ? money(parseFloat(rateRaw)) : null,
+            notes: document.getElementById('b-nc-notes').value.trim() || null,
+            currency: 'USD', payment_terms_days: 30, status: 'active',
+            created_at: new Date().toISOString()
+          };
+          await put('clients', newClient);
+          const contactNm = document.getElementById('b-nc-contact').value.trim();
+          if (contactNm) {
+            await put('client_contacts', {
+              id: uuidv7(), client_id: newClient.id, name: contactNm,
+              email: null, phone: null, role: null,
+              is_primary: true, created_at: new Date().toISOString()
+            });
+          }
+          clients.push(newClient);
+          clientById[newClient.id] = newClient;
+          const freshContacts = await getAll('client_contacts');
+          contacts.length = 0;
+          contacts.push(...freshContacts);
+          clientSelect.innerHTML = '';
+          clientSelect.append(el('option', { value: '' }, '— Select client —'));
+          for (const c of clients) {
+            clientSelect.append(el('option', { value: c.id, selected: c.id === newClient.id }, c.name));
+          }
+          clientSelect.value = newClient.id;
+          clientIdState = newClient.id;
+          newClientFields.style.display = 'none';
+          updateClientInfo();
+          refreshProjectDropdown();
+          renderRatesSection();
+        }}, 'Save Client'))
+    );
+    form.append(newClientFields);
+
+    // ---- Project ----
+    form.append(el('h3', {}, 'Project'));
+    const projectGrid = el('div', { class: 'form-grid' });
+
+    const projectSelect = el('select', { id: 'b-project-select', onchange: e => {
+      const v = e.target.value;
+      if (v === '__NEW__') {
+        creatingNewProject = true;
+        projectIdState = '';
+        document.getElementById('b-new-project-name-row').style.display = 'block';
+      } else {
+        creatingNewProject = false;
+        projectIdState = v;
+        document.getElementById('b-new-project-name-row').style.display = 'none';
+      }
+    }});
+
+    const newProjectNameRow = el('div', {
+      id: 'b-new-project-name-row', class: 'full',
+      style: 'display:none;margin-top:6px;'
+    },
+      el('label', {}, el('span', {}, 'New Project Name', el('span', { class: 'req' }, '*')),
+        el('input', { id: 'b-new-project-name', placeholder: 'Acme Q1 Campaign',
+          oninput: e => { newProjectNameState = e.target.value; } }))
+    );
+
+    projectGrid.append(
+      el('label', { class: 'full' }, el('span', {}, 'Project', el('span', { class: 'req' }, '*')),
+        projectSelect),
+      newProjectNameRow,
+      el('label', {}, el('span', {}, 'Artist', el('span', { class: 'req' }, '*')),
+        el('select', { id: 'b-artist' },
+          ...artists.map(r => el('option', { value: r.id, selected: prefillResourceId === r.id },
+            `${r.name}${r.role_id && roleById[r.role_id] ? ' — ' + roleById[r.role_id].name : ''}`)))),
+      el('label', {}, 'Status',
+        el('select', { id: 'b-status' },
+          ...BOOKING_STATUSES.map(s => el('option', { value: s.value, selected: currentStatus === s.value }, s.label)))),
+      el('label', {}, el('span', {}, 'Start', el('span', { class: 'req' }, '*')),
+        el('input', { id: 'b-start', type: 'datetime-local', value: toLocalInput(startDefault) })),
+      el('label', {}, el('span', {}, 'End', el('span', { class: 'req' }, '*')),
+        el('input', { id: 'b-end', type: 'datetime-local', value: toLocalInput(endDefault) })),
+      el('label', { class: 'full' }, 'Deliverables',
+        el('textarea', { id: 'b-deliverables', rows: 3,
+          placeholder: 'e.g. 1× 30s spot, 3× social cuts, 1× master' }, b.deliverables || ''))
+    );
+    form.append(projectGrid);
+
+    // ---- Rates ----
+    form.append(el('h3', {}, 'Rates'));
+    form.append(el('div', { id: 'b-rates-section' }));
+
+    // ---- Notes ----
+    form.append(el('h3', {}, 'Notes'));
+    form.append(el('textarea', { id: 'b-notes', rows: 2, style: 'width:100%;' }, b.notes || ''));
+
+    form.append(el('div', { id: 'b-err', class: 'err' }));
+
+    // ---- Closures ----
+
+    const refreshProjectDropdown = () => {
+      const sel = document.getElementById('b-project-select');
+      if (!sel) return;
+      const filtered = projects.filter(p => p.client_id === clientIdState);
+      sel.innerHTML = '';
+      sel.append(el('option', { value: '' }, '— Select project —'));
+      for (const p of filtered) {
+        sel.append(el('option', { value: p.id, selected: projectIdState === p.id },
+          `${p.job_number} — ${p.name}`));
+      }
+      sel.append(el('option', { value: '__NEW__', selected: creatingNewProject }, '+ New Project…'));
+      const nameRow = document.getElementById('b-new-project-name-row');
+      if (nameRow) nameRow.style.display = creatingNewProject ? 'block' : 'none';
+    };
+
+    const updateClientInfo = () => {
+      const client = clientById[clientIdState];
+      const contactSel = document.getElementById('b-contact');
+      const phoneInput = document.getElementById('b-phone');
+      const emailInput = document.getElementById('b-email');
+      if (!contactSel) return;
+      contactSel.innerHTML = '';
+      contactSel.append(el('option', { value: '' }, '—'));
+      if (client) {
+        const clientContacts = contacts.filter(c => c.client_id === client.id);
+        for (const ct of clientContacts) {
+          contactSel.append(el('option', {
+            value: ct.id, selected: ct.is_primary || b.contact_id === ct.id
+          }, ct.name + (ct.is_primary ? ' (primary)' : '')));
+        }
+      }
+      if (phoneInput) phoneInput.value = client?.phone || '';
+      if (emailInput) emailInput.value = client?.billing_email || '';
+    };
+
+    const computeBookingTotals = () => {
+      const lines = rateLines.map(l => ({
+        quantity: l.quantity, unit_rate: l.unit_rate,
+        tax_rate: l.tax_rate || 0,
+        discount: l.discount_type ? { type: l.discount_type, value: l.discount_value } : null
+      }));
+      if (serviceFee > 0) lines.push({ quantity: 1, unit_rate: serviceFee, tax_rate: 0, discount: null });
+      return calculateInvoice(lines, discountType ? { type: discountType, value: discountValue } : null);
+    };
+
+    const buildTotalsRows = (totals) => {
+      const rows = [];
+      rows.push(el('div', {}, 'Subtotal'), el('div', {}, fmt(totals.subtotal)));
+      if (totals.line_discount_total > 0)
+        rows.push(el('div', {}, 'Line discounts'), el('div', {}, '−' + fmt(totals.line_discount_total)));
+      if (totals.invoice_discount > 0)
+        rows.push(el('div', {}, 'Booking discount'), el('div', {}, '−' + fmt(totals.invoice_discount)));
+      rows.push(el('div', {}, 'Tax'), el('div', {}, fmt(totals.tax_total)));
+      rows.push(el('div', { class: 'total-row' }, 'Estimated total'),
+                el('div', { class: 'total-row' }, fmt(totals.total)));
+      return rows;
+    };
+
+    const updateTotalsOnly = () => {
+      const totals = computeBookingTotals();
+      rateLines.forEach((line, idx) => {
+        const cell = document.getElementById(`rate-total-${idx}`);
+        if (cell && totals.lines[idx]) cell.textContent = fmt(totals.lines[idx].total);
+      });
+      const totalsEl = document.getElementById('booking-totals');
+      if (totalsEl) { totalsEl.innerHTML = ''; totalsEl.append(...buildTotalsRows(totals)); }
+    };
+
+    const getRateItemsForClient = (clientId) => {
+      const clientCard = cards.find(c => c.client_id === clientId && c.is_active);
+      const card = clientCard || cards.find(c => c.is_default && c.is_active);
+      if (!card) return [];
+      return rateItems.filter(i => i.rate_card_id === card.id && i.is_active)
+        .sort((a, b) => a.sort_order - b.sort_order);
+    };
+
+    const renderRatesSection = () => {
+      const container = document.getElementById('b-rates-section');
+      if (!container) return;
+      container.innerHTML = '';
+      const rateItemsForClient = getRateItemsForClient(clientIdState);
+
+      if (rateLines.length) {
+        container.append(el('table', { class: 'line-table', style: 'margin-bottom:8px;' },
+          el('tr', {}, ...['Description','Qty','Rate','Disc %','Disc $','Total',''].map(h => el('th', {}, h))),
+          ...rateLines.map((line, idx) => el('tr', {},
+            el('td', {}, el('input', { value: line.description || '', oninput: e => { rateLines[idx].description = e.target.value; } })),
+            el('td', {}, el('input', { value: line.quantity, type: 'number', step: '0.01', style: 'width:60px',
+              oninput: e => { rateLines[idx].quantity = parseFloat(e.target.value) || 0; updateTotalsOnly(); } })),
+            el('td', {}, el('input', { value: line.unit_rate, type: 'number', step: '0.01', style: 'width:80px',
+              oninput: e => { rateLines[idx].unit_rate = parseFloat(e.target.value) || 0; updateTotalsOnly(); } })),
+            el('td', {}, el('input', {
+              value: line.discount_type === 'percentage' ? line.discount_value : '',
+              type: 'number', step: '0.01', style: 'width:60px',
+              oninput: e => {
+                const v = parseFloat(e.target.value);
+                if (isNaN(v) || v === 0) { rateLines[idx].discount_type = null; rateLines[idx].discount_value = null; }
+                else { rateLines[idx].discount_type = 'percentage'; rateLines[idx].discount_value = v; }
+                updateTotalsOnly();
+              }
+            })),
+            el('td', {}, el('input', {
+              value: line.discount_type === 'fixed' ? line.discount_value : '',
+              type: 'number', step: '0.01', style: 'width:60px',
+              oninput: e => {
+                const v = parseFloat(e.target.value);
+                if (isNaN(v) || v === 0) { rateLines[idx].discount_type = null; rateLines[idx].discount_value = null; }
+                else { rateLines[idx].discount_type = 'fixed'; rateLines[idx].discount_value = v; }
+                updateTotalsOnly();
+              }
+            })),
+            el('td', { id: `rate-total-${idx}` }, '—'),
+            el('td', {}, el('button', { type: 'button', class: 'sm danger', onclick: () => {
+              rateLines.splice(idx, 1); renderRatesSection();
+            }}, '×'))
+          ))
+        ));
+      } else {
+        container.append(el('div', { class: 'muted', style: 'margin-bottom:8px;' },
+          clientIdState ? 'No rate lines yet.' : 'Select a client to see their rate card.'));
+      }
+
+      if (rateItemsForClient.length) {
+        container.append(el('div', { class: 'row' },
+          el('label', {}, 'Add from rate card',
+            el('select', { id: 'b-add-item' },
+              ...rateItemsForClient.map(it =>
+                el('option', { value: it.id }, `${it.item_code} — ${it.description} (${fmt(it.unit_rate)}/${it.unit})`)))),
+          el('button', { type: 'button', class: 'sm', onclick: () => {
+            const itId = document.getElementById('b-add-item').value;
+            const it = rateItemsForClient.find(x => x.id === itId);
+            if (!it) return;
+            rateLines.push({
+              rate_item_id: it.id, description: it.description, unit: it.unit,
+              quantity: 1, unit_rate: it.unit_rate,
+              tax_rate: taxById[it.tax_rate_id]?.rate || 0,
+              discount_type: null, discount_value: null
+            });
+            renderRatesSection();
+          }}, 'Add line')
+        ));
+      } else if (clientIdState) {
+        container.append(el('div', { class: 'muted' }, 'No active rate items for this client.'));
+      }
+
+      container.append(el('div', { class: 'row', style: 'margin-top:8px;' },
+        el('label', {}, 'Service fee',
+          el('div', { class: 'input-prefix' }, el('span', {}, '$'),
+            el('input', { type: 'number', step: '0.01', min: '0', value: serviceFee,
+              oninput: e => { serviceFee = parseFloat(e.target.value) || 0; updateTotalsOnly(); } })))
+      ));
+
+      container.append(el('div', { class: 'row' },
+        el('label', {}, 'Booking discount type',
+          el('select', { onchange: e => {
+            discountType = e.target.value;
+            if (!discountType) discountValue = 0;
+            renderRatesSection();
+          }},
+            el('option', { value: '', selected: !discountType }, '— none —'),
+            el('option', { value: 'percentage', selected: discountType === 'percentage' }, 'Percentage'),
+            el('option', { value: 'fixed',      selected: discountType === 'fixed' },      'Fixed')
+          )),
+        discountType ? el('label', {}, 'Value',
+          el('input', { type: 'number', step: '0.01', min: '0', value: discountValue,
+            oninput: e => { discountValue = parseFloat(e.target.value) || 0; updateTotalsOnly(); } })) : null
+      ));
+
+      const totals = computeBookingTotals();
+      container.append(el('div', { id: 'booking-totals', class: 'totals' }, ...buildTotalsRows(totals)));
+    };
+
+    setTimeout(() => {
+      updateClientInfo();
+      refreshProjectDropdown();
+      renderRatesSection();
+    }, 0);
+    return form;
+  }, async () => {
+    const errBox = document.getElementById('b-err'); errBox.textContent = '';
+    if (!clientIdState) { errBox.textContent = 'Client is required.'; return false; }
+
+    const isNewProject = creatingNewProject;
+    if (isNewProject) {
+      if (!newProjectNameState.trim()) { errBox.textContent = 'New project name is required.'; return false; }
+    } else if (!projectIdState) {
+      errBox.textContent = 'Project is required.'; return false;
+    }
+
+    const artistId = document.getElementById('b-artist').value;
+    if (!artistId) { errBox.textContent = 'Artist is required.'; return false; }
+    const start = document.getElementById('b-start').value;
+    const end   = document.getElementById('b-end').value;
+    if (!start || !end) { errBox.textContent = 'Pick start and end times.'; return false; }
+    if (new Date(end) <= new Date(start)) { errBox.textContent = 'End must be after start.'; return false; }
+
+    let finalProjectId = projectIdState;
+    if (isNewProject) {
+      try {
+        const created = await put('projects', {
+          client_id: clientIdState,
+          name: newProjectNameState.trim(),
+          job_number: ''
+        });
+        finalProjectId = created.id;
+      } catch (e) {
+        errBox.textContent = 'Could not create project: ' + e.message;
+        return false;
+      }
+    }
+
+    try {
+      await createBooking({
+        ...b,
+        client_id: clientIdState,
+        contact_id: document.getElementById('b-contact').value || null,
+        project_id: finalProjectId,
+        resource_id: artistId,
+        starts_at: new Date(start).toISOString(),
+        ends_at:   new Date(end).toISOString(),
+        status:    document.getElementById('b-status').value,
+        rates:     rateLines,
+        service_fee: money(serviceFee),
+        discount_type: discountType || null,
+        discount_value: discountType ? money(discountValue) : null,
+        deliverables: document.getElementById('b-deliverables').value.trim() || null,
+        notes: document.getElementById('b-notes').value.trim()
+      });
+    } catch (e) {
+      errBox.textContent = e.message; return false;
+    }
+  }, { wide: true });
+}
+
+// =========================================================================
+// 16. Schedule view
+// =========================================================================
+async function renderSchedule(app) {
+  const [bookings, clients, contacts, resources, roles, cards, rateItems, taxes, projects] = await Promise.all([
+    getAll('bookings'), getAll('clients'), getAll('client_contacts'),
+    getAll('resources'), getAll('resource_roles'), getAll('rate_cards'),
+    getAll('rate_items'), getAll('tax_rates'), getAll('projects')
+  ]);
+
+  const allArtists = resources.filter(r => r.type === 'artist' && r.is_active && r.is_schedulable !== false);
+  const clientById  = Object.fromEntries(clients.map(c => [c.id, c]));
+  const resById     = Object.fromEntries(resources.map(r => [r.id, r]));
+  const projectById = Object.fromEntries(projects.map(p => [p.id, p]));
+
+  const data = { bookings, clients, contacts, resources, roles, cards, rateItems, taxes, projects };
+
+  const visibleArtists = scheduleView.filter
+    ? allArtists.filter(a => a.id === scheduleView.filter)
+    : allArtists;
+  const visibleBookings = scheduleView.filter
+    ? bookings.filter(b => b.resource_id === scheduleView.filter)
+    : bookings;
+
+  const currentDate = new Date(scheduleView.date + 'T00:00:00');
+
+  const dateDisplay = scheduleView.view === 'day'
+    ? currentDate.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })
+    : scheduleView.view === 'week'
+      ? weekRangeLabel(startOfWeekMonday(currentDate))
+      : currentDate.toLocaleDateString('en-US', { year: 'numeric', month: 'long' });
+
+  const navDate = (delta, mode) => {
+    if (mode === 'month') {
+      const d = new Date(currentDate);
+      d.setMonth(d.getMonth() + delta);
+      scheduleView.date = ymdLocal(d);
+    } else {
+      const d = addDays(currentDate, delta);
+      scheduleView.date = ymdLocal(d);
+    }
+    rerender();
+  };
+
+  const step = scheduleView.view === 'day' ? 1 : scheduleView.view === 'week' ? 7 : 0;
+  const stepMode = scheduleView.view === 'month' ? 'month' : 'day';
+
+  const toolbar = el('div', { class: 'sched-toolbar' },
+    el('div', { class: 'sched-view-toggle' },
+      ...['day','week','month'].map(v =>
+        el('button', { class: scheduleView.view === v ? 'active' : '', onclick: () => {
+          scheduleView.view = v; rerender();
+        }}, v[0].toUpperCase() + v.slice(1)))),
+    el('div', { class: 'sched-nav' },
+      el('button', { class: 'sm ghost', onclick: () => navDate(-step || -1, stepMode) }, '←'),
+      el('span', { class: 'sched-date-display' }, dateDisplay),
+      el('button', { class: 'sm ghost', onclick: () => navDate(step || 1, stepMode) }, '→'),
+      el('button', { class: 'sm ghost', onclick: () => {
+        scheduleView.date = ymdLocal(new Date()); rerender();
+      }}, 'Today')),
+    el('div', { style: 'flex:1' }),
+    el('select', { onchange: e => { scheduleView.filter = e.target.value; rerender(); } },
+      el('option', { value: '' }, 'All artists'),
+      ...allArtists.map(a => el('option', { value: a.id, selected: scheduleView.filter === a.id }, a.name))),
+    el('button', { onclick: () => openBookingForm(null, null, data) }, '+ New Booking')
+  );
+
+  const ctx = {
+    currentDate, artists: visibleArtists, bookings: visibleBookings,
+    openBookingForm: (existing, prefill) => openBookingForm(existing, prefill, data),
+    clientById, resById, projectById
+  };
+
+  let viewEl;
+  if (scheduleView.view === 'day')        viewEl = renderDayView(ctx);
+  else if (scheduleView.view === 'week')  viewEl = renderWeekView(ctx);
+  else                                    viewEl = renderMonthView(ctx);
+
+  app.append(el('section', {}, toolbar, viewEl));
+}
+
+function renderWeekView(ctx) {
+  const { currentDate, artists, bookings, openBookingForm, projectById } = ctx;
+  const weekStart = startOfWeekMonday(currentDate);
+  const days = Array.from({ length: 7 }, (_, i) => addDays(weekStart, i));
+  const today = new Date();
+
+  if (!artists.length) return el('div', { class: 'empty' }, 'No artists to show.');
+
+  const table = el('table', { class: 'week-grid' });
+  table.append(el('thead', {},
+    el('tr', {},
+      el('th', { style: 'width:120px;text-align:left;' }, 'Artist'),
+      ...days.map(d => el('th', {
+        class: 'week-day' + (isSameDay(d, today) ? ' week-today' : ''),
+        onclick: () => {
+          scheduleView.date = ymdLocal(d);
+          scheduleView.view = 'day';
+          rerender();
+        }
+      }, fmtDayShort(d)))
+    )
+  ));
+
+  const tbody = el('tbody', {});
+  for (const artist of artists) {
+    const row = el('tr', {});
+    row.append(el('td', { class: 'week-resource' }, artist.name));
+    for (const day of days) {
+      const dayBookings = bookings.filter(b =>
+        b.resource_id === artist.id && bookingOverlapsDay(b, day)
+      ).sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+
+      const cell = el('td', {
+        class: 'week-cell',
+        onclick: e => {
+          if (e.target !== cell) return;
+          openBookingForm(null, {
+            resource_id: artist.id,
+            date: ymdLocal(day),
+            start_hour: 9
+          });
+        }
+      },
+        ...dayBookings.map(b => el('div', {
+          class: 'week-booking status-' + (b.status || 'confirmed'),
+          title: `${bookingStatusLabel(b.status)} — ${bookingProjectLabel(b, projectById)}`,
+          onclick: e => { e.stopPropagation(); openBookingForm(b); }
+        }, `${fmtTimeShort(b.starts_at)} ${bookingProjectLabel(b, projectById)}`))
+      );
+      row.append(cell);
+    }
+    tbody.append(row);
+  }
+  table.append(tbody);
+  return table;
+}
+
+function renderDayView(ctx) {
+  const { currentDate, artists, bookings, openBookingForm, projectById } = ctx;
+  const startHour = 7, endHour = 22;
+  const totalHours = endHour - startHour;
+  if (!artists.length) return el('div', { class: 'empty' }, 'No artists to show.');
+  const dayBookings = bookings.filter(b => bookingOverlapsDay(b, currentDate));
+
+  const inner = el('div', { class: 'day-inner' });
+  inner.append(el('div', { class: 'day-header' },
+    el('div', { class: 'day-header-res' }, 'Artist'),
+    el('div', { class: 'day-header-hours' },
+      ...Array.from({ length: totalHours }, (_, i) => {
+        const h = startHour + i;
+        return el('div', { class: 'day-header-hour' }, fmtTimeShort(new Date(2025, 0, 1, h, 0)));
+      })
+    )
+  ));
+
+  for (const artist of artists) {
+    const timeline = el('div', {
+      class: 'day-row-timeline',
+      onclick: e => {
+        if (e.target !== timeline) return;
+        const rect = timeline.getBoundingClientRect();
+        const xPct = (e.clientX - rect.left) / rect.width;
+        const clickedHour = Math.floor(startHour + xPct * totalHours);
+        openBookingForm(null, {
+          resource_id: artist.id,
+          date: ymdLocal(currentDate),
+          start_hour: Math.max(startHour, Math.min(clickedHour, endHour - 1))
+        });
+      }
+    });
+
+    for (let i = 0; i <= totalHours; i++) {
+      timeline.append(el('div', { class: 'day-hour-line', style: `left:${(i / totalHours) * 100}%;` }));
+    }
+
+    const artistBookings = dayBookings.filter(b => b.resource_id === artist.id);
+    const dayStart = new Date(currentDate); dayStart.setHours(startHour, 0, 0, 0);
+    const dayEnd = new Date(currentDate); dayEnd.setHours(endHour, 0, 0, 0);
+
+    for (const b of artistBookings) {
+      const bStart = new Date(b.starts_at);
+      const bEnd = new Date(b.ends_at);
+      const effStart = bStart < dayStart ? dayStart : bStart;
+      const effEnd   = bEnd   > dayEnd   ? dayEnd   : bEnd;
+      if (effEnd <= effStart) continue;
+      const startH = effStart.getHours() + effStart.getMinutes() / 60;
+      const endH   = effEnd.getHours()   + effEnd.getMinutes()   / 60;
+      const leftPct  = ((startH - startHour) / totalHours) * 100;
+      const widthPct = ((endH - startH) / totalHours) * 100;
+      timeline.append(el('div', {
+        class: 'day-booking status-' + (b.status || 'confirmed'),
+        style: `left:${leftPct}%;width:${widthPct}%;`,
+        title: `${fmtTimeShort(bStart)} – ${fmtTimeShort(bEnd)} — ${bookingProjectLabel(b, projectById)}`,
+        onclick: e => { e.stopPropagation(); openBookingForm(b); }
+      }, `${fmtTimeShort(bStart)} ${bookingProjectLabel(b, projectById)}`));
+    }
+
+    inner.append(el('div', { class: 'day-row' },
+      el('div', { class: 'day-row-res' }, artist.name),
+      timeline
+    ));
+  }
+
+  return el('div', { class: 'day-grid' }, inner);
+}
+
+function renderMonthView(ctx) {
+  const { currentDate, bookings, openBookingForm, resById, projectById } = ctx;
+  const year = currentDate.getFullYear();
+  const month = currentDate.getMonth();
+  const firstOfMonth = new Date(year, month, 1);
+  const lastOfMonth = new Date(year, month + 1, 0);
+  const gridStart = startOfWeekMonday(firstOfMonth);
+  const gridEnd = addDays(startOfWeekMonday(lastOfMonth), 6);
+  const days = [];
+  let cursor = new Date(gridStart);
+  while (cursor <= gridEnd) { days.push(new Date(cursor)); cursor = addDays(cursor, 1); }
+  const today = new Date();
+
+  const table = el('table', { class: 'month-grid' });
+  table.append(el('thead', {},
+    el('tr', {}, ...['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => el('th', {}, d))))
+  );
+
+  const tbody = el('tbody', {});
+  const weeks = Math.ceil(days.length / 7);
+  for (let w = 0; w < weeks; w++) {
+    const row = el('tr', {});
+    for (let i = 0; i < 7; i++) {
+      const day = days[w * 7 + i];
+      if (!day) { row.append(el('td', {})); continue; }
+      const isOtherMonth = day.getMonth() !== month;
+      const isToday = isSameDay(day, today);
+      const dayBookings = bookings.filter(b => bookingOverlapsDay(b, day))
+        .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+      row.append(el('td', {
+        class: 'month-cell' + (isOtherMonth ? ' month-other' : '') + (isToday ? ' month-today' : ''),
+        onclick: () => {
+          scheduleView.date = ymdLocal(day);
+          scheduleView.view = 'day';
+          rerender();
+        }
+      },
+        el('div', { class: 'month-day-num' }, day.getDate()),
+        ...dayBookings.slice(0, 3).map(b => el('div', {
+          class: 'month-booking status-' + (b.status || 'confirmed'),
+          title: `${fmtTimeShort(b.starts_at)} — ${resById[b.resource_id]?.name || '—'} — ${bookingProjectLabel(b, projectById)}`,
+          onclick: e => { e.stopPropagation(); openBookingForm(b); }
+        }, `${resById[b.resource_id]?.name || '—'}: ${bookingProjectLabel(b, projectById)}`)),
+        dayBookings.length > 3
+          ? el('div', { class: 'month-more' }, `+${dayBookings.length - 3} more`)
+          : null
+      ));
+    }
+    tbody.append(row);
+  }
+  table.append(tbody);
+  return table;
+}
+
+// =========================================================================
+// 17. Rate cards
+// =========================================================================
+async function renderRates(app) {
+  const [cards, items, taxes, clients] = await Promise.all([
+    getAll('rate_cards'), getAll('rate_items'), getAll('tax_rates'), getAll('clients')
+  ]);
+  const clientById = Object.fromEntries(clients.map(c => [c.id, c]));
+  const taxById    = Object.fromEntries(taxes.map(t => [t.id, t]));
+
+  const openCardForm = (existing) => {
+    const isEdit = !!existing;
+    const c = existing || {};
+    openModal(isEdit ? 'Edit Rate Card' : 'New Rate Card', () => {
+      const form = el('div', { class: 'form-grid' });
+      form.append(
+        el('label', { class: 'full' },
+          el('span', {}, 'Name', el('span', { class: 'req' }, '*')),
+          el('input', { id: 'rc-name', value: c.name || '', placeholder: 'Standard 2025' })),
+        el('label', { class: 'full' }, 'Client (blank = global)',
+          el('select', { id: 'rc-client' },
+            el('option', { value: '', selected: !c.client_id }, '— Global —'),
+            ...clients.map(cl => el('option', { value: cl.id, selected: c.client_id === cl.id }, cl.name)))),
+        el('label', { class: 'full' }, 'Default rate card',
+          el('select', { id: 'rc-default' },
+            el('option', { value: 'false', selected: !c.is_default }, 'no'),
+            el('option', { value: 'true',  selected: c.is_default }, 'yes'))),
+        el('label', { class: 'full' }, 'Active',
+          el('select', { id: 'rc-active' },
+            el('option', { value: 'true',  selected: c.is_active !== false }, 'yes'),
+            el('option', { value: 'false', selected: c.is_active === false }, 'no')))
+      );
+      form.append(el('div', { id: 'rc-err', class: 'err' }));
+      return form;
+    }, async () => {
+      const errBox = document.getElementById('rc-err'); errBox.textContent = '';
+      const name = document.getElementById('rc-name').value.trim();
+      if (!name) { errBox.textContent = 'Name is required.'; return false; }
+      await put('rate_cards', {
+        ...c, id: c.id || uuidv7(), name,
+        client_id: document.getElementById('rc-client').value || null,
+        currency: c.currency || 'USD',
+        is_default: document.getElementById('rc-default').value === 'true',
+        is_active: document.getElementById('rc-active').value === 'true',
+        created_at: c.created_at || new Date().toISOString()
+      });
+    });
+  };
+
+  app.append(el('section', {},
+    el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;' },
+      'Rate Cards',
+      el('button', { onclick: () => openCardForm(null) }, '+ New Rate Card')
+    ),
+    cards.length ? el('table', {},
+      el('tr', {}, ...['Card','Client','Items','Actions'].map(h => el('th', {}, h))),
+      ...cards.map(c => el('tr', {},
+        el('td', {}, c.name + (c.is_default ? ' ★' : '')),
+        el('td', {}, c.client_id ? clientById[c.client_id]?.name : 'Global'),
+        el('td', {}, items.filter(i => i.rate_card_id === c.id).length),
+        el('td', {},
+          el('button', { class: 'sm ghost', onclick: () => openCardForm(c) }, 'Edit'),
+          el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+            if (!confirm(`Delete rate card "${c.name}"? Its items will also be removed.`)) return;
+            for (const it of items) if (it.rate_card_id === c.id) await del('rate_items', it.id);
+            await del('rate_cards', c.id); rerender();
+          }}, 'Delete'))
+      ))
+    ) : el('div', { class: 'empty' }, 'No rate cards yet. Click "New Rate Card" to add one.')
+  ));
+
+  for (const c of cards) {
+    const cardItems = items.filter(i => i.rate_card_id === c.id)
+      .sort((a,b) => a.sort_order - b.sort_order);
+    const openItemForm = (existing) => {
+      const isEdit = !!existing;
+      const it = existing || {};
+      openModal(isEdit ? 'Edit Item' : `Add Item — ${c.name}`, () => {
+        const form = el('div', { class: 'form-grid' });
+        form.append(
+          el('label', {}, el('span', {}, 'Code', el('span', { class: 'req' }, '*')),
+            el('input', { id: 'ri-code', value: it.item_code || '', placeholder: 'EDIT-HR' })),
+          el('label', {}, 'Unit',
+            el('select', { id: 'ri-unit' },
+              ...['hour','day','fixed','quantity'].map(u =>
+                el('option', { value: u, selected: it.unit === u }, u)))),
+          el('label', { class: 'full' }, el('span', {}, 'Description', el('span', { class: 'req' }, '*')),
+            el('input', { id: 'ri-desc', value: it.description || '', placeholder: 'Editorial – hourly' })),
+          el('label', {}, el('span', {}, 'Rate', el('span', { class: 'req' }, '*')),
+            el('div', { class: 'input-prefix' }, el('span', {}, '$'),
+              el('input', { id: 'ri-rate', type: 'number', step: '0.01', min: '0',
+                value: it.unit_rate ?? '', placeholder: '95.00' }))),
+          el('label', {}, 'Tax',
+            el('select', { id: 'ri-tax' },
+              ...taxes.map(t => el('option', { value: t.id, selected: it.tax_rate_id === t.id }, t.name)))),
+          el('label', { class: 'full' }, 'Active',
+            el('select', { id: 'ri-active' },
+              el('option', { value: 'true',  selected: it.is_active !== false }, 'yes'),
+              el('option', { value: 'false', selected: it.is_active === false }, 'no')))
+        );
+        form.append(el('div', { id: 'ri-err', class: 'err' }));
+        return form;
+      }, async () => {
+        const errBox = document.getElementById('ri-err'); errBox.textContent = '';
+        const code = document.getElementById('ri-code').value.trim();
+        const desc = document.getElementById('ri-desc').value.trim();
+        const rate = parseFloat(document.getElementById('ri-rate').value);
+        if (!code)  { errBox.textContent = 'Code is required.'; return false; }
+        if (!desc)  { errBox.textContent = 'Description is required.'; return false; }
+        if (isNaN(rate) || rate < 0) { errBox.textContent = 'Rate must be non-negative.'; return false; }
+        await put('rate_items', {
+          ...it, id: it.id || uuidv7(),
+          rate_card_id: it.rate_card_id || c.id,
+          item_code: code, description: desc,
+          unit: document.getElementById('ri-unit').value,
+          unit_rate: money(rate), cost_rate: it.cost_rate || 0,
+          tax_rate_id: document.getElementById('ri-tax').value,
+          is_active: document.getElementById('ri-active').value === 'true',
+          sort_order: it.sort_order ?? cardItems.length,
+          created_at: it.created_at || new Date().toISOString()
+        });
+      });
+    };
+    app.append(el('section', {},
+      el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;font-size:14px;' },
+        `Items — ${c.name}`,
+        el('button', { class: 'sm', onclick: () => openItemForm(null) }, '+ Add Item')
+      ),
+      cardItems.length ? el('table', {},
+        el('tr', {}, ...['Code','Description','Unit','Rate','Tax','Actions'].map(h => el('th', {}, h))),
+        ...cardItems.map(it => el('tr', {},
+          el('td', {}, it.item_code),
+          el('td', {}, it.description),
+          el('td', {}, it.unit),
+          el('td', {}, fmt(it.unit_rate)),
+          el('td', {}, taxById[it.tax_rate_id]?.name || '—'),
+          el('td', {},
+            el('button', { class: 'sm ghost', onclick: () => openItemForm(it) }, 'Edit'),
+            el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+              if (!confirm(`Delete "${it.description}"?`)) return;
+              await del('rate_items', it.id); rerender();
+            }}, 'Delete'))
+        ))
+      ) : el('div', { class: 'empty' }, 'No items yet. Click "Add Item" to add one.')
+    ));
+  }
+}
+
+// =========================================================================
+// 18. Invoices
+// =========================================================================
+async function getInvoiceRows() {
+  const [invoices, payments] = await Promise.all([
+    getAll('invoices'), getAll('invoice_payments')
+  ]);
+  const byInv = new Map();
+  for (const p of payments) {
+    if (!byInv.has(p.invoice_id)) byInv.set(p.invoice_id, []);
+    byInv.get(p.invoice_id).push(p);
+  }
+  return invoices.map(inv => {
+    const ps = byInv.get(inv.id) || [];
+    const paid = money(ps.reduce((s, p) => s + p.amount, 0));
+    const balance = money((inv.total || 0) - paid);
+    let status = inv.status;
+    if (['issued','partially_paid','paid'].includes(inv.status)) {
+      status = balance <= 0.005 ? 'paid'
+             : paid > 0          ? 'partially_paid'
+             :                     'issued';
+    }
+    return { ...inv, amount_paid: paid, balance_due: balance, status };
+  });
+}
+
+async function renderInvoices(app) {
+  const [rows, clients, cards, items, taxes, projects] = await Promise.all([
+    getInvoiceRows(), getAll('clients'),
+    getAll('rate_cards'), getAll('rate_items'), getAll('tax_rates'), getAll('projects')
+  ]);
+  const clientById  = Object.fromEntries(clients.map(c => [c.id, c]));
+  const taxById     = Object.fromEntries
