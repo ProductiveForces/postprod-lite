@@ -134,6 +134,16 @@
   .month-booking.status-in_progress { background: #10b981; }
   .month-booking.status-done        { background: #6b7280; }
   .month-more { font-size: 10px; color: #6b7280; font-style: italic; padding-left: 2px; }
+
+  .search-row { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+  .search-input { flex: 1; max-width: 400px; min-width: 200px; }
+  .search-count { color: #6b7280; font-size: 12px; }
+
+  .kpi-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; }
+  .kpi-card { padding: 16px; background: #f9fafb; border-radius: 6px; }
+  .kpi-label { font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.5px; }
+  .kpi-value { font-size: 28px; font-weight: 600; color: #1f2937; margin-top: 4px; }
+  .kpi-sub { font-size: 12px; color: #6b7280; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -159,6 +169,17 @@
 // =========================================================================
 // 1. Supabase client — credentials come from config.js (window.CONFIG)
 // =========================================================================
+if (!window.CONFIG || !window.CONFIG.supabaseUrl || !window.CONFIG.supabaseKey) {
+  document.body.innerHTML = `
+    <div style="max-width:560px;margin:60px auto;padding:24px;font-family:system-ui;">
+      <h2>Configuration missing</h2>
+      <p><code>config.js</code> was not loaded or is incomplete.</p>
+      <p>Check that <code>config.js</code> is in the same folder as <code>index.html</code>
+         and contains valid <code>window.CONFIG = { supabaseUrl, supabaseKey }</code> values.</p>
+    </div>`;
+  throw new Error('config.js not loaded');
+}
+
 const SUPABASE_URL      = window.CONFIG.supabaseUrl;
 const SUPABASE_ANON_KEY = window.CONFIG.supabaseKey;
 const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
@@ -365,7 +386,6 @@ async function getSettings() {
 async function seed() {
   const existingRoles = await getAll('resource_roles');
   if (existingRoles.length) {
-    // DB already seeded. Ensure settings row exists, nothing else.
     if (!(await get('settings', SETTINGS_ID))) {
       await put('settings', {
         id: SETTINGS_ID, name: 'Your Studio', address: '',
@@ -376,7 +396,6 @@ async function seed() {
     return;
   }
 
-  // DB is empty → load seeds.json
   let seeds;
   try {
     const resp = await fetch('./seeds.json', { cache: 'no-store' });
@@ -388,7 +407,6 @@ async function seed() {
     return;
   }
 
-  // 1) Tax rates (indexed by name so rate_items can reference them)
   const taxByName = {};
   for (const t of (seeds.tax_rates || [])) {
     const row = await put('tax_rates', {
@@ -397,7 +415,6 @@ async function seed() {
     taxByName[t.name] = row.id;
   }
 
-  // 2) Default rate card
   const defaultCard = (seeds.rate_cards || []).find(c => c.is_default)
                    || (seeds.rate_cards || [])[0];
   let cardId = null;
@@ -410,7 +427,6 @@ async function seed() {
     cardId = card.id;
   }
 
-  // 3) Resource roles
   for (const [i, r] of (seeds.resource_roles || []).entries()) {
     await put('resource_roles', {
       id: uuidv7(), name: r.name, department: r.department || null,
@@ -418,7 +434,6 @@ async function seed() {
     });
   }
 
-  // 4) Rate items — linked to cardId and tax-by-name
   for (const [i, it] of (seeds.rate_items || []).entries()) {
     await put('rate_items', {
       id: uuidv7(), rate_card_id: cardId,
@@ -429,7 +444,6 @@ async function seed() {
     });
   }
 
-  // 5) Studio settings
   const s = seeds.settings || {};
   await put('settings', {
     id: SETTINGS_ID,
@@ -447,7 +461,11 @@ async function seed() {
 // =========================================================================
 // 10. State, DOM helpers, modal
 // =========================================================================
-const state = { tab: 'clients', editing: {} };
+const state = {
+  tab: 'dashboard',
+  editing: {},
+  search: { clients: '', projects: '', invoices: '' }
+};
 const scheduleView = {
   view: 'week',
   date: new Date().toISOString().slice(0, 10),
@@ -471,13 +489,14 @@ function rerender() {
     b.classList.toggle('active', b.dataset.tab === state.tab));
   const app = document.getElementById('app');
   app.innerHTML = '';
-  ({ clients: renderClients, resources: renderResources, projects: renderProjects,
-     schedule: renderSchedule, rates: renderRates, invoices: renderInvoices,
-     settings: renderSettings
+  ({ dashboard: renderDashboard, clients: renderClients, resources: renderResources,
+     projects: renderProjects, schedule: renderSchedule, rates: renderRates,
+     invoices: renderInvoices, settings: renderSettings
   })[state.tab](app);
 }
 
 document.getElementById('nav').append(...[
+  ['dashboard','Dashboard'],
   ['clients','Clients'],['resources','Resources'],['projects','Projects'],
   ['schedule','Schedule'],['rates','Rate Cards'],['invoices','Invoices'],
   ['settings','Settings']
@@ -581,6 +600,183 @@ function bookingProjectLabel(b, projectById) {
   }
   if (b.project_name) return b.project_name;
   return '—';
+}
+
+// =========================================================================
+// 11b. Invoice rows — sync helper + async wrapper
+// =========================================================================
+function computeInvoiceRows(invoices, payments) {
+  const byInv = new Map();
+  for (const p of payments) {
+    if (!byInv.has(p.invoice_id)) byInv.set(p.invoice_id, []);
+    byInv.get(p.invoice_id).push(p);
+  }
+  return invoices.map(inv => {
+    const ps = byInv.get(inv.id) || [];
+    const paid = money(ps.reduce((s, p) => s + p.amount, 0));
+    const balance = money((inv.total || 0) - paid);
+    let status = inv.status;
+    if (['issued','partially_paid','paid'].includes(inv.status)) {
+      status = balance <= 0.005 ? 'paid'
+             : paid > 0          ? 'partially_paid'
+             :                     'issued';
+    }
+    return { ...inv, amount_paid: paid, balance_due: balance, status };
+  });
+}
+
+async function getInvoiceRows() {
+  const [invoices, payments] = await Promise.all([
+    getAll('invoices'), getAll('invoice_payments')
+  ]);
+  return computeInvoiceRows(invoices, payments);
+}
+
+// =========================================================================
+// 11c. Dashboard
+// =========================================================================
+async function renderDashboard(app) {
+  const [bookings, invoices, invoicePayments, projects, clients, resources] = await Promise.all([
+    getAll('bookings'), getAll('invoices'), getAll('invoice_payments'),
+    getAll('projects'), getAll('clients'), getAll('resources')
+  ]);
+
+  const clientById  = Object.fromEntries(clients.map(c => [c.id, c]));
+  const resById     = Object.fromEntries(resources.map(r => [r.id, r]));
+  const projectById = Object.fromEntries(projects.map(p => [p.id, p]));
+
+  const invoiceRows = computeInvoiceRows(invoices, invoicePayments);
+
+  const today = new Date();
+  const todayYmd = ymdLocal(today);
+  const thisMonth = todayYmd.slice(0, 7);
+  const in30Days = ymdLocal(addDays(today, 30));
+  const todayStart = new Date(todayYmd + 'T00:00:00');
+
+  const thisMonthBookings = bookings.filter(b =>
+    ymdLocal(b.starts_at).slice(0, 7) === thisMonth);
+  const unpaidInvoices = invoiceRows.filter(inv =>
+    inv.status === 'issued' || inv.status === 'partially_paid');
+  const unpaidTotal = unpaidInvoices.reduce((s, inv) => s + (inv.balance_due || 0), 0);
+  const invoicedThisMonth = invoiceRows
+    .filter(inv => inv.issue_date && inv.issue_date.slice(0, 7) === thisMonth)
+    .reduce((s, inv) => s + (inv.total || 0), 0);
+
+  const kpiStrip = el('section', {},
+    el('h2', {}, 'At a Glance'),
+    el('div', { class: 'kpi-row' },
+      el('div', { class: 'kpi-card' },
+        el('div', { class: 'kpi-label' }, 'Bookings This Month'),
+        el('div', { class: 'kpi-value' }, String(thisMonthBookings.length))
+      ),
+      el('div', { class: 'kpi-card' },
+        el('div', { class: 'kpi-label' }, 'Unpaid Invoices'),
+        el('div', { class: 'kpi-value' }, String(unpaidInvoices.length)),
+        el('div', { class: 'kpi-sub' }, fmt(unpaidTotal) + ' outstanding')
+      ),
+      el('div', { class: 'kpi-card' },
+        el('div', { class: 'kpi-label' }, 'Invoiced This Month'),
+        el('div', { class: 'kpi-value' }, fmt(invoicedThisMonth))
+      )
+    )
+  );
+
+  const statusCounts = {};
+  for (const b of thisMonthBookings) {
+    const s = b.status || 'confirmed';
+    statusCounts[s] = (statusCounts[s] || 0) + 1;
+  }
+  const totalHours = thisMonthBookings.reduce((s, b) =>
+    s + (Date.parse(b.ends_at) - Date.parse(b.starts_at)) / 3600000, 0);
+
+  const statusBreakdown = BOOKING_STATUSES
+    .filter(s => statusCounts[s.value])
+    .map(s => `${statusCounts[s.value]} ${s.label}`)
+    .join(' · ');
+
+  const todayBookings = bookings
+    .filter(b => bookingOverlapsDay(b, today))
+    .sort((a, b) => Date.parse(a.starts_at) - Date.parse(b.starts_at));
+
+  const bookingsPanel = el('section', {},
+    el('h2', {}, `This Month's Bookings (${thisMonthBookings.length})`),
+    statusBreakdown
+      ? el('div', { class: 'kpi-sub', style: 'margin-bottom:12px;' },
+          `${totalHours.toFixed(1)}h total · ${statusBreakdown}`)
+      : null,
+    el('h3', {}, `Today (${todayBookings.length})`),
+    todayBookings.length
+      ? el('table', {},
+          el('tr', {}, ...['Artist','Project','Start','End','Status'].map(h => el('th', {}, h))),
+          ...todayBookings.map(b => el('tr', {},
+            el('td', {}, resById[b.resource_id]?.name || '—'),
+            el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => openBookingEditModal(b) },
+              bookingProjectLabel(b, projectById)),
+            el('td', {}, fmtTimeShort(b.starts_at)),
+            el('td', {}, fmtTimeShort(b.ends_at)),
+            el('td', {}, bookingStatusLabel(b.status))
+          )))
+      : el('div', { class: 'empty' }, 'No bookings today.')
+  );
+
+  const unpaidPanel = el('section', {},
+    el('h2', {}, `Unpaid Invoices (${unpaidInvoices.length})`),
+    unpaidInvoices.length
+      ? el('table', {},
+          el('tr', {}, ...['Invoice #','Client','Project','Due','Balance','Status'].map(h => el('th', {}, h))),
+          ...unpaidInvoices
+            .sort((a, b) => (a.due_date || '9999').localeCompare(b.due_date || '9999'))
+            .map(inv => {
+              const isOverdue = inv.due_date && inv.due_date < todayYmd;
+              return el('tr', {},
+                el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => {
+                  state.tab = 'invoices';
+                  state.editing.invoiceId = inv.id;
+                  rerender();
+                }}, inv.invoice_number),
+                el('td', {}, clientById[inv.client_id]?.name || '—'),
+                el('td', {}, inv.project_id ? (projectById[inv.project_id]?.name || '—') : '—'),
+                el('td', { style: isOverdue ? 'color:#b91c1c;font-weight:600;' : '' },
+                  inv.due_date || '—'),
+                el('td', {}, fmt(inv.balance_due)),
+                el('td', {}, inv.status.replace('_', ' '))
+              );
+            }))
+      : el('div', { class: 'empty' }, 'All invoices paid — nice!')
+  );
+
+  const upcoming = invoiceRows.filter(inv => {
+    if (inv.status === 'paid' || inv.status === 'draft' || inv.status === 'void') return false;
+    if (!inv.due_date) return false;
+    return inv.due_date >= todayYmd && inv.due_date <= in30Days;
+  }).sort((a, b) => a.due_date.localeCompare(b.due_date));
+
+  const duePanel = el('section', {},
+    el('h2', {}, `Upcoming Due Dates (${upcoming.length})`),
+    upcoming.length
+      ? el('table', {},
+          el('tr', {}, ...['Invoice #','Client','Due','Days Out','Balance'].map(h => el('th', {}, h))),
+          ...upcoming.map(inv => {
+            const daysOut = Math.round((new Date(inv.due_date + 'T00:00:00') - todayStart) / 86400000);
+            return el('tr', {},
+              el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => {
+                state.tab = 'invoices';
+                state.editing.invoiceId = inv.id;
+                rerender();
+              }}, inv.invoice_number),
+              el('td', {}, clientById[inv.client_id]?.name || '—'),
+              el('td', {}, inv.due_date),
+              el('td', {}, daysOut === 0 ? 'Today' : `in ${daysOut}d`),
+              el('td', {}, fmt(inv.balance_due))
+            );
+          }))
+      : el('div', { class: 'empty' }, 'No invoices due in the next 30 days.')
+  );
+
+  app.append(kpiStrip);
+  app.append(bookingsPanel);
+  app.append(unpaidPanel);
+  app.append(duePanel);
 }
 
 // =========================================================================
@@ -694,28 +890,85 @@ async function renderClients(app) {
     el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;' },
       'Clients',
       el('button', { onclick: () => openClientForm(null) }, '+ New Client')
-    ),
-    clients.length ? el('table', {},
-      el('tr', {}, ...['Company','Contact','Email','Phone','Default Rate','Actions'].map(h => el('th', {}, h))),
-      ...clients.map(c => el('tr', {},
-        el('td', { title: c.notes || '', style: 'cursor:pointer;color:#3b82f6;', onclick: () => openDetail(c) }, c.name),
-        el('td', {}, contactNameFor(c) || '—'),
-        el('td', {}, c.billing_email || '—'),
-        el('td', {}, c.phone || '—'),
-        el('td', {}, c.default_rate != null ? fmt(c.default_rate) + '/hr' : '—'),
-        el('td', {},
-          el('button', { class: 'sm ghost', onclick: () => openDetail(c) }, 'View'),
-          el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: () => openClientForm(c) }, 'Edit'),
-          el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
-            if (!confirm(`Delete ${c.name}?`)) return;
-            for (const ct of await getAll('client_contacts'))
-              if (ct.client_id === c.id) await del('client_contacts', ct.id);
-            await del('clients', c.id);
-            rerender();
-          }}, 'Delete'))
-      ))
-    ) : el('div', { class: 'empty' }, 'No clients yet. Click "New Client" to add one.')
+    )
   );
+
+  if (clients.length === 0) {
+    card.append(el('div', { class: 'empty' }, 'No clients yet. Click "New Client" to add one.'));
+    app.append(card);
+    return;
+  }
+
+  const renderRow = (c) => el('tr', {},
+    el('td', { title: c.notes || '', style: 'cursor:pointer;color:#3b82f6;', onclick: () => openDetail(c) }, c.name),
+    el('td', {}, contactNameFor(c) || '—'),
+    el('td', {}, c.billing_email || '—'),
+    el('td', {}, c.phone || '—'),
+    el('td', {}, c.default_rate != null ? fmt(c.default_rate) + '/hr' : '—'),
+    el('td', {},
+      el('button', { class: 'sm ghost', onclick: () => openDetail(c) }, 'View'),
+      el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: () => openClientForm(c) }, 'Edit'),
+      el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+        if (!confirm(`Delete ${c.name}?`)) return;
+        for (const ct of await getAll('client_contacts'))
+          if (ct.client_id === c.id) await del('client_contacts', ct.id);
+        await del('clients', c.id);
+        rerender();
+      }}, 'Delete'))
+  );
+
+  const applyFilter = () => {
+    const q = state.search.clients.trim().toLowerCase();
+    if (!q) return clients;
+    return clients.filter(c => {
+      const contact = contactNameFor(c) || '';
+      return [c.name, contact, c.billing_email, c.phone, c.notes]
+        .some(v => (v || '').toLowerCase().includes(q));
+    });
+  };
+
+  const tbody = el('tbody');
+  const searchCount = el('span', { class: 'search-count' });
+
+  const updateTable = () => {
+    tbody.innerHTML = '';
+    const visible = applyFilter();
+    if (visible.length === 0) {
+      tbody.append(el('tr', {}, el('td', { colspan: 6,
+        style: 'text-align:center;color:#9ca3af;font-style:italic;padding:12px;' },
+        `No clients match "${state.search.clients}".`)));
+    } else {
+      for (const c of visible) tbody.append(renderRow(c));
+    }
+    const q = state.search.clients.trim();
+    searchCount.textContent = q ? `${visible.length} of ${clients.length}` : '';
+  };
+
+  const searchInput = el('input', {
+    type: 'text', class: 'search-input',
+    placeholder: 'Search clients by name, contact, email, phone, notes…',
+    value: state.search.clients,
+    oninput: e => { state.search.clients = e.target.value; updateTable(); }
+  });
+
+  const searchRow = el('div', { class: 'search-row' },
+    searchInput,
+    el('button', { class: 'sm ghost', onclick: () => {
+      state.search.clients = '';
+      searchInput.value = '';
+      updateTable();
+    }}, 'Clear'),
+    searchCount
+  );
+
+  updateTable();
+
+  card.append(searchRow);
+  card.append(el('table', {},
+    el('thead', {}, el('tr', {},
+      ...['Company','Contact','Email','Phone','Default Rate','Actions'].map(h => el('th', {}, h)))),
+    tbody
+  ));
   app.append(card);
 }
 
@@ -993,7 +1246,7 @@ async function renderProjects(app) {
     rerender();
   };
 
-  const rows = projects.map(p => {
+  const allRows = projects.map(p => {
     const pBookings = bookings.filter(b => b.project_id === p.id);
     const pInvoices = invoices.filter(i => i.project_id === p.id);
     const estimated = pBookings.reduce((s, b) => s + bookingEstimatedTotal(b), 0);
@@ -1005,34 +1258,91 @@ async function renderProjects(app) {
     el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;' },
       'Projects',
       el('button', { onclick: openNewProjectForm }, '+ New Project')
-    ),
-    rows.length ? el('table', {},
-      el('tr', {}, ...['Job #','Project','Client','Bookings','Estimated','Invoiced','Actions'].map(h => el('th', {}, h))),
-      ...rows.map(r => el('tr', {},
-        el('td', {}, r.project.job_number || '—'),
-        el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => openDetail(r.project) }, r.project.name),
-        el('td', {}, clientById[r.project.client_id]?.name || '—'),
-        el('td', {}, r.bookingCount),
-        el('td', {}, fmt(r.estimated)),
-        el('td', {}, r.invoiced > 0 ? fmt(r.invoiced) : '—'),
-        el('td', {},
-          el('button', { class: 'sm ghost', onclick: () => openDetail(r.project) }, 'View'),
-          el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: () => openProjectForm(r.project) }, 'Edit'),
-          el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
-            const msg = (r.bookingCount > 0 || r.invoiceCount > 0)
-              ? `Delete project "${r.project.name}"? It has ${r.bookingCount} booking(s) and ${r.invoiceCount} invoice(s). Those records will be kept but unlinked from the project.`
-              : `Delete project "${r.project.name}"?`;
-            if (!confirm(msg)) return;
-            for (const b of bookings.filter(x => x.project_id === r.project.id))
-              await put('bookings', { ...b, project_id: null });
-            for (const inv of invoices.filter(x => x.project_id === r.project.id))
-              await put('invoices', { ...inv, project_id: null });
-            await del('projects', r.project.id);
-            rerender();
-          }}, 'Delete'))
-      ))
-    ) : el('div', { class: 'empty' }, 'No projects yet. Click "New Project" to add one.')
+    )
   );
+
+  if (projects.length === 0) {
+    card.append(el('div', { class: 'empty' }, 'No projects yet. Click "New Project" to add one.'));
+    app.append(card);
+    return;
+  }
+
+  const renderRow = (r) => el('tr', {},
+    el('td', {}, r.project.job_number || '—'),
+    el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => openDetail(r.project) }, r.project.name),
+    el('td', {}, clientById[r.project.client_id]?.name || '—'),
+    el('td', {}, r.bookingCount),
+    el('td', {}, fmt(r.estimated)),
+    el('td', {}, r.invoiced > 0 ? fmt(r.invoiced) : '—'),
+    el('td', {},
+      el('button', { class: 'sm ghost', onclick: () => openDetail(r.project) }, 'View'),
+      el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: () => openProjectForm(r.project) }, 'Edit'),
+      el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+        const msg = (r.bookingCount > 0 || r.invoiceCount > 0)
+          ? `Delete project "${r.project.name}"? It has ${r.bookingCount} booking(s) and ${r.invoiceCount} invoice(s). Those records will be kept but unlinked from the project.`
+          : `Delete project "${r.project.name}"?`;
+        if (!confirm(msg)) return;
+        for (const b of bookings.filter(x => x.project_id === r.project.id))
+          await put('bookings', { ...b, project_id: null });
+        for (const inv of invoices.filter(x => x.project_id === r.project.id))
+          await put('invoices', { ...inv, project_id: null });
+        await del('projects', r.project.id);
+        rerender();
+      }}, 'Delete'))
+  );
+
+  const applyFilter = () => {
+    const q = state.search.projects.trim().toLowerCase();
+    if (!q) return allRows;
+    return allRows.filter(r => {
+      const client = clientById[r.project.client_id];
+      return [r.project.job_number, r.project.name, client?.name]
+        .some(v => (v || '').toLowerCase().includes(q));
+    });
+  };
+
+  const tbody = el('tbody');
+  const searchCount = el('span', { class: 'search-count' });
+
+  const updateTable = () => {
+    tbody.innerHTML = '';
+    const visible = applyFilter();
+    if (visible.length === 0) {
+      tbody.append(el('tr', {}, el('td', { colspan: 7,
+        style: 'text-align:center;color:#9ca3af;font-style:italic;padding:12px;' },
+        `No projects match "${state.search.projects}".`)));
+    } else {
+      for (const r of visible) tbody.append(renderRow(r));
+    }
+    const q = state.search.projects.trim();
+    searchCount.textContent = q ? `${visible.length} of ${allRows.length}` : '';
+  };
+
+  const searchInput = el('input', {
+    type: 'text', class: 'search-input',
+    placeholder: 'Search projects by job #, name, client…',
+    value: state.search.projects,
+    oninput: e => { state.search.projects = e.target.value; updateTable(); }
+  });
+
+  const searchRow = el('div', { class: 'search-row' },
+    searchInput,
+    el('button', { class: 'sm ghost', onclick: () => {
+      state.search.projects = '';
+      searchInput.value = '';
+      updateTable();
+    }}, 'Clear'),
+    searchCount
+  );
+
+  updateTable();
+
+  card.append(searchRow);
+  card.append(el('table', {},
+    el('thead', {}, el('tr', {},
+      ...['Job #','Project','Client','Bookings','Estimated','Invoiced','Actions'].map(h => el('th', {}, h)))),
+    tbody
+  ));
   app.append(card);
 }
 
@@ -1880,6 +2190,29 @@ function renderMonthView(ctx) {
 }
 
 // =========================================================================
+// 17a. Reorder rate items within a rate card
+// =========================================================================
+async function moveRateItem(cardId, itemId, direction) {
+  const allItems = await getAll('rate_items');
+  const cardItems = allItems
+    .filter(i => i.rate_card_id === cardId)
+    .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0));
+  const idx = cardItems.findIndex(i => i.id === itemId);
+  if (idx === -1) return;
+  const targetIdx = idx + direction;
+  if (targetIdx < 0 || targetIdx >= cardItems.length) return;
+
+  [cardItems[idx], cardItems[targetIdx]] = [cardItems[targetIdx], cardItems[idx]];
+
+  for (let i = 0; i < cardItems.length; i++) {
+    cardItems[i].sort_order = i;
+    await put('rate_items', cardItems[i]);
+  }
+
+  rerender();
+}
+
+// =========================================================================
 // 17. Rate cards
 // =========================================================================
 async function renderRates(app) {
@@ -1997,7 +2330,7 @@ async function renderRates(app) {
           unit_rate: money(rate), cost_rate: it.cost_rate || 0,
           tax_rate_id: document.getElementById('ri-tax').value,
           is_active: document.getElementById('ri-active').value === 'true',
-          sort_order: it.sort_order ?? cardItems.length,
+          sort_order: it.sort_order ?? (cardItems.length ? Math.max(...cardItems.map(x => x.sort_order ?? 0)) + 1 : 0),
           created_at: it.created_at || new Date().toISOString()
         });
       });
@@ -2008,8 +2341,18 @@ async function renderRates(app) {
         el('button', { class: 'sm', onclick: () => openItemForm(null) }, '+ Add Item')
       ),
       cardItems.length ? el('table', {},
-        el('tr', {}, ...['Code','Description','Unit','Rate','Tax','Actions'].map(h => el('th', {}, h))),
-        ...cardItems.map(it => el('tr', {},
+        el('tr', {}, ...['Order','Code','Description','Unit','Rate','Tax','Actions'].map(h => el('th', {}, h))),
+        ...cardItems.map((it, idx) => el('tr', {},
+          el('td', { style: 'white-space:nowrap;' },
+            el('button', { class: 'sm ghost', style: 'padding:2px 6px;',
+              disabled: idx === 0,
+              title: 'Move up',
+              onclick: () => moveRateItem(c.id, it.id, -1) }, '↑'),
+            el('button', { class: 'sm ghost', style: 'margin-left:2px;padding:2px 6px;',
+              disabled: idx === cardItems.length - 1,
+              title: 'Move down',
+              onclick: () => moveRateItem(c.id, it.id, 1) }, '↓')
+          ),
           el('td', {}, it.item_code),
           el('td', {}, it.description),
           el('td', {}, it.unit),
@@ -2030,29 +2373,6 @@ async function renderRates(app) {
 // =========================================================================
 // 18. Invoices
 // =========================================================================
-async function getInvoiceRows() {
-  const [invoices, payments] = await Promise.all([
-    getAll('invoices'), getAll('invoice_payments')
-  ]);
-  const byInv = new Map();
-  for (const p of payments) {
-    if (!byInv.has(p.invoice_id)) byInv.set(p.invoice_id, []);
-    byInv.get(p.invoice_id).push(p);
-  }
-  return invoices.map(inv => {
-    const ps = byInv.get(inv.id) || [];
-    const paid = money(ps.reduce((s, p) => s + p.amount, 0));
-    const balance = money((inv.total || 0) - paid);
-    let status = inv.status;
-    if (['issued','partially_paid','paid'].includes(inv.status)) {
-      status = balance <= 0.005 ? 'paid'
-             : paid > 0          ? 'partially_paid'
-             :                     'issued';
-    }
-    return { ...inv, amount_paid: paid, balance_due: balance, status };
-  });
-}
-
 async function renderInvoices(app) {
   const [rows, clients, cards, items, taxes, projects] = await Promise.all([
     getInvoiceRows(), getAll('clients'),
@@ -2124,39 +2444,97 @@ async function renderInvoices(app) {
     });
   };
 
-  app.append(el('section', {},
+  const card = el('section', {},
     el('h2', { style: 'display:flex;align-items:center;justify-content:space-between;' },
       'Invoices',
       el('button', { onclick: openInvoiceForm }, '+ New Invoice')
-    ),
-    rows.length ? el('table', {},
-      el('tr', {}, ...['Number','Client','Project','Total','Paid','Balance','Status','Actions'].map(h => el('th', {}, h))),
-      ...rows.map(inv => el('tr', {},
-        el('td', {}, inv.invoice_number),
-        el('td', {}, clientById[inv.client_id]?.name || '—'),
-        el('td', {}, projectLabelFor(inv)),
-        el('td', {}, fmt(inv.total)),
-        el('td', {}, fmt(inv.amount_paid)),
-        el('td', {}, fmt(inv.balance_due)),
-        el('td', {}, el('span', { class: 'chip status-' + inv.status.replace(/_/g,'-') },
-          inv.status.replace('_',' '))),
-        el('td', {},
-          el('button', { class: 'sm ghost', onclick: () => {
-            state.editing.invoiceId = inv.id; rerender();
-          }}, 'Open'),
-          el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
-            if (!confirm(`Delete ${inv.invoice_number}?`)) return;
-            for (const l of await getAll('invoice_lines'))
-              if (l.invoice_id === inv.id) await del('invoice_lines', l.id);
-            for (const p of await getAll('invoice_payments'))
-              if (p.invoice_id === inv.id) await del('invoice_payments', p.id);
-            await del('invoices', inv.id);
-            if (state.editing.invoiceId === inv.id) state.editing.invoiceId = null;
-            rerender();
-          }}, 'Delete'))
-      ))
-    ) : el('div', { class: 'empty' }, 'No invoices yet. Click "New Invoice" to create one.')
-  ));
+    )
+  );
+
+  if (rows.length === 0) {
+    card.append(el('div', { class: 'empty' }, 'No invoices yet. Click "New Invoice" to create one.'));
+    app.append(card);
+  } else {
+    const renderRow = (inv) => el('tr', {},
+      el('td', {}, inv.invoice_number),
+      el('td', {}, clientById[inv.client_id]?.name || '—'),
+      el('td', {}, projectLabelFor(inv)),
+      el('td', {}, fmt(inv.total)),
+      el('td', {}, fmt(inv.amount_paid)),
+      el('td', {}, fmt(inv.balance_due)),
+      el('td', {}, el('span', { class: 'chip status-' + inv.status.replace(/_/g,'-') },
+        inv.status.replace('_',' '))),
+      el('td', {},
+        el('button', { class: 'sm ghost', onclick: () => {
+          state.editing.invoiceId = inv.id; rerender();
+        }}, 'Open'),
+        el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+          if (!confirm(`Delete ${inv.invoice_number}?`)) return;
+          for (const l of await getAll('invoice_lines'))
+            if (l.invoice_id === inv.id) await del('invoice_lines', l.id);
+          for (const p of await getAll('invoice_payments'))
+            if (p.invoice_id === inv.id) await del('invoice_payments', p.id);
+          await del('invoices', inv.id);
+          if (state.editing.invoiceId === inv.id) state.editing.invoiceId = null;
+          rerender();
+        }}, 'Delete'))
+    );
+
+    const applyFilter = () => {
+      const q = state.search.invoices.trim().toLowerCase();
+      if (!q) return rows;
+      return rows.filter(inv => {
+        const clientName = clientById[inv.client_id]?.name || '';
+        const projLabel = projectLabelFor(inv);
+        return [inv.invoice_number, clientName, projLabel, inv.status]
+          .some(v => (v || '').toLowerCase().includes(q));
+      });
+    };
+
+    const tbody = el('tbody');
+    const searchCount = el('span', { class: 'search-count' });
+
+    const updateTable = () => {
+      tbody.innerHTML = '';
+      const visible = applyFilter();
+      if (visible.length === 0) {
+        tbody.append(el('tr', {}, el('td', { colspan: 8,
+          style: 'text-align:center;color:#9ca3af;font-style:italic;padding:12px;' },
+          `No invoices match "${state.search.invoices}".`)));
+      } else {
+        for (const inv of visible) tbody.append(renderRow(inv));
+      }
+      const q = state.search.invoices.trim();
+      searchCount.textContent = q ? `${visible.length} of ${rows.length}` : '';
+    };
+
+    const searchInput = el('input', {
+      type: 'text', class: 'search-input',
+      placeholder: 'Search invoices by number, client, project, status…',
+      value: state.search.invoices,
+      oninput: e => { state.search.invoices = e.target.value; updateTable(); }
+    });
+
+    const searchRow = el('div', { class: 'search-row' },
+      searchInput,
+      el('button', { class: 'sm ghost', onclick: () => {
+        state.search.invoices = '';
+        searchInput.value = '';
+        updateTable();
+      }}, 'Clear'),
+      searchCount
+    );
+
+    updateTable();
+
+    card.append(searchRow);
+    card.append(el('table', {},
+      el('thead', {}, el('tr', {},
+        ...['Number','Client','Project','Total','Paid','Balance','Status','Actions'].map(h => el('th', {}, h)))),
+      tbody
+    ));
+    app.append(card);
+  }
 
   if (state.editing.invoiceId) {
     const inv = await get('invoices', state.editing.invoiceId);
@@ -2737,7 +3115,7 @@ async function renderSettings(app) {
 // 21. Export / Import
 // =========================================================================
 document.getElementById('btn-export').onclick = async () => {
-  const dump = { _meta: { version: 6, exported_at: new Date().toISOString() } };
+  const dump = { _meta: { version: 8, exported_at: new Date().toISOString() } };
   for (const s of STORES) dump[s] = await getAll(s);
   const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
   const a = document.createElement('a');
