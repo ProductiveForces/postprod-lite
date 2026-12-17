@@ -1,3 +1,5 @@
+'use strict';
+
 // =========================================================================
 // 20. Settings tab
 // =========================================================================
@@ -48,4 +50,79 @@ async function renderSettings(app) {
     }}, 'Remove logo') : null,
     el('p', { class: 'muted' }, 'Changes save automatically. Stored in Supabase settings/"studio".')
   ));
+
+  // ---- Calendar Feeds ----
+  const feeds = await ensureFeeds();
+  const resources = await getAll('resources');
+  const resById = Object.fromEntries(resources.map(r => [r.id, r]));
+
+  const feedRow = (feed) => {
+    const isRevoked = !!feed.revoked_at;
+    const artist = feed.resource_id ? resById[feed.resource_id] : null;
+    const label = feed.resource_id
+      ? (artist?.name || (feed.label ? `${feed.label} (deleted)` : 'Deleted artist'))
+      : (feed.label || 'Studio Schedule');
+    const url = feedPublicUrl(feed.token);
+
+    return el('div', {
+      style: 'border:1px solid #e5e7eb;border-radius:4px;padding:12px;margin-bottom:8px;' +
+             (isRevoked ? 'opacity:0.5;background:#f9fafb;' : '')
+    },
+      el('div', { style: 'font-weight:600;margin-bottom:4px;' },
+        label + (isRevoked ? ' — REVOKED' : '')),
+      isRevoked
+        ? el('div', { class: 'muted' },
+            `Revoked ${new Date(feed.revoked_at).toLocaleString()}`)
+        : el('div', { style: 'display:flex;gap:8px;align-items:center;margin-bottom:6px;' },
+            el('input', { value: url, readonly: true,
+              style: 'flex:1;font-size:12px;font-family:monospace;',
+              onclick: e => e.target.select() }),
+            el('button', { class: 'sm', onclick: () => {
+              navigator.clipboard.writeText(url);
+            }}, 'Copy')),
+      isRevoked ? null : el('div', { class: 'muted', style: 'margin-bottom:6px;' },
+        feed.last_published_at
+          ? `Last published: ${new Date(feed.last_published_at).toLocaleString()}`
+          : 'Not yet published'),
+      isRevoked ? null : el('div', { style: 'display:flex;gap:6px;' },
+        el('button', { class: 'sm ghost', onclick: async (e) => {
+          if (!confirm(`Regenerate URL for "${label}"? Old URL will stop working immediately.`)) return;
+          e.target.disabled = true;
+          try {
+            await rotateFeed(feed);
+            rerender();
+          } finally {
+            e.target.disabled = false;
+          }
+        }}, 'Regenerate'),
+        el('button', { class: 'sm danger', onclick: async (e) => {
+          if (!confirm(`Revoke "${label}"? The URL will stop working permanently.`)) return;
+          e.target.disabled = true;
+          try {
+            await revokeFeed(feed);
+            rerender();
+          } finally {
+            e.target.disabled = false;
+          }
+        }}, 'Revoke')
+      ));
+  };
+
+  app.append(el('section', {},
+    el('h2', {}, 'Calendar Feeds'),
+    el('p', { class: 'muted' },
+      'Subscribe by pasting a URL into Google Calendar: Settings → Add calendar → From URL. ' +
+      'Booking changes appear within 8–24 hours (Google controls the refresh cycle).'),
+    ...feeds.map(feedRow),
+    el('div', { class: 'row', style: 'margin-top:12px;' },
+      el('button', { onclick: async (e) => {
+        e.target.disabled = true;
+        try {
+          await publishAllFeeds();
+          rerender();
+        } finally {
+          e.target.disabled = false;
+        }
+      }}, 'Publish all feeds')
+    )));
 }

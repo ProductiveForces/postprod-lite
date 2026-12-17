@@ -6,9 +6,10 @@
 async function seed() {
   const existingRoles = await getAll('resource_roles');
   if (existingRoles.length) {
-    if (!(await get('settings', SETTINGS_ID))) {
+    const { data: existingSettings } = await sb.from('settings').select('id').limit(1).maybeSingle();
+    if (!existingSettings) {
       await put('settings', {
-        id: SETTINGS_ID, name: 'Your Studio', address: '',
+        name: 'Your Studio', address: '',
         email: '', phone: '', tax_id: '', logo: null,
         currency: '$', footer_note: 'Thank you for your business.'
       });
@@ -66,7 +67,6 @@ async function seed() {
 
   const s = seeds.settings || {};
   await put('settings', {
-    id: SETTINGS_ID,
     name: s.name || 'Your Studio',
     address: s.address || '',
     email: s.email || '',

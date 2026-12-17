@@ -417,7 +417,7 @@ function renderEditableLineTable(inv, lines, totals) {
             await recalcAndStoreInvoice(inv); rerender();
           }
         })),
-        el('td', {}, ((l.tax_rate || 0).toFixed(2)),
+        el('td', {}, ((l.tax_rate || 0).toFixed(2))),
         el('td', {}, fmt(p.total)),
         el('td', {}, el('button', { class: 'sm danger', onclick: async () => {
           await del('invoice_lines', l.id);
