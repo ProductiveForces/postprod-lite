@@ -5,7 +5,8 @@
 - [ ] Multi-studio-per-user (studio switcher) — deferred until needed
 - [ ] UI Design
         - [ ] Style guide
-        - [ ] 
+- [ ] Line-level variance — bid qty vs billed qty per line
+- [ ] Studio snapshot on invoice — freeze studio letterhead at issue
 
 ## Done (v2.1.0)
 - [x] Studio tenancy: studios, studio_members, studio_id on 14 tables, RLS rewrite
