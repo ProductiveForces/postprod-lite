@@ -17,3 +17,4 @@
 - [x] Service fees via dedicated rate card
 - [x] Booking form duration helpers
 - [x] Favicon
+- [x] added TODO.md
