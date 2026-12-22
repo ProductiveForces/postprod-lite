@@ -127,7 +127,7 @@ async function renderInvoices(app) {
       const visible = applyFilter();
       if (visible.length === 0) {
         tbody.append(el('tr', {}, el('td', { colspan: 8,
-          style: 'text-align:center;color:#9ca3af;font-style:italic;padding:12px;' },
+          class: 'empty-row' },
           `No invoices match "${state.search.invoices}".`)));
       } else {
         for (const inv of visible) tbody.append(renderRow(inv));

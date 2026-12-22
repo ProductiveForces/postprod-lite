@@ -7,6 +7,7 @@
 const STATUS_MAP = {
   first_hold:  'TENTATIVE',
   second_hold: 'TENTATIVE',
+  pencil:      'TENTATIVE',
   confirmed:   'CONFIRMED',
   in_progress: 'CONFIRMED',
   done:        'CONFIRMED'

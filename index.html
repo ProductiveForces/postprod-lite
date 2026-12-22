@@ -3,8 +3,10 @@
 <link rel="icon" href="data:,">
 <head>
 <meta charset="utf-8">
-<title>PostProd Lite</title>
-<link rel="stylesheet" href="./styles.css">
+<title>PostProd Lite Bauhaus</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="./styles.css">
 </head>
 <body>
 
@@ -12,10 +14,6 @@
   <h1>PostProd Lite</h1>
   <nav id="nav"></nav>
   <div class="spacer"></div>
-  <button class="sm ghost" id="btn-export">Export JSON</button>
-  <label class="sm ghost" style="cursor:pointer;padding:3px 8px;border:1px solid #4b5563;border-radius:4px;">
-    Import <input type="file" id="btn-import" accept=".json" hidden>
-  </label>
 </header>
 
 <main id="app"></main>
@@ -43,7 +41,6 @@
 <script src="./js/views/invoices.js"></script>
 <script src="./js/views/settings.js"></script>
 <script src="./js/pdf.js"></script>
-<script src="./js/export-import.js"></script>
 <script src="./js/main.js"></script>
 </body>
 </html>

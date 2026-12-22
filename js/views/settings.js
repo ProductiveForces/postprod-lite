@@ -65,8 +65,7 @@ async function renderSettings(app) {
     const url = feedPublicUrl(feed.token);
 
     return el('div', {
-      style: 'border:1px solid #e5e7eb;border-radius:4px;padding:12px;margin-bottom:8px;' +
-             (isRevoked ? 'opacity:0.5;background:#f9fafb;' : '')
+      class: 'feed-row' + (isRevoked ? ' revoked' : '')
     },
       el('div', { style: 'font-weight:600;margin-bottom:4px;' },
         label + (isRevoked ? ' — REVOKED' : '')),
@@ -125,4 +124,37 @@ async function renderSettings(app) {
         }
       }}, 'Publish all feeds')
     )));
+
+    // ---- Data (Export / Import) ----
+  app.append(el('section', {},
+    el('h2', {}, 'Data'),
+    el('p', { class: 'muted' },
+      'Export downloads every table as JSON. Import merges — matching ids are overwritten, new rows added.'),
+    el('div', { class: 'row' },
+      el('button', { class: 'ghost', onclick: async () => {
+        const dump = { _meta: { version: 8, exported_at: new Date().toISOString() } };
+        for (const s of STORES) dump[s] = await getAll(s);
+        const blob = new Blob([JSON.stringify(dump, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `postprod-lite-${new Date().toISOString().slice(0,10)}.json`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      }}, 'Export JSON'),
+      el('label', { class: 'ghost-label' },
+        'Import',
+        el('input', { type: 'file', accept: '.json', hidden: true,
+          onchange: async e => {
+            const file = e.target.files[0]; if (!file) return;
+            const data = JSON.parse(await file.text());
+            if (!confirm('Import will merge into the current database. Continue?')) return;
+            for (const s of STORES) {
+              if (!Array.isArray(data[s])) continue;
+              for (const row of data[s]) await put(s, row);
+            }
+            e.target.value = '';
+            rerender();
+          }}))
+    )
+  ));
 }

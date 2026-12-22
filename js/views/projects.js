@@ -101,7 +101,7 @@ async function renderProjects(app) {
 
   const renderRow = (r) => el('tr', {},
     el('td', {}, r.project.job_number || '—'),
-    el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => openDetail(r.project) }, r.project.name),
+    el('td', { class: 'cell-link', onclick: () => openDetail(r.project) }, r.project.name),
     el('td', {}, clientById[r.project.client_id]?.name || '—'),
     el('td', {}, r.bookingCount),
     el('td', {}, fmt(r.estimated)),
@@ -141,7 +141,7 @@ async function renderProjects(app) {
     const visible = applyFilter();
     if (visible.length === 0) {
       tbody.append(el('tr', {}, el('td', { colspan: 7,
-        style: 'text-align:center;color:#9ca3af;font-style:italic;padding:12px;' },
+        class: 'empty-row' },
         `No projects match "${state.search.projects}".`)));
     } else {
       for (const r of visible) tbody.append(renderRow(r));
@@ -219,8 +219,7 @@ async function renderProjectDetail(app, project) {
 
   const clientInput = el('input', { value: client?.name || '—', readonly: true });
   if (client) {
-    clientInput.style.cursor = 'pointer';
-    clientInput.style.color = '#3b82f6';
+    clientInput.classList.add('cell-link');
     clientInput.addEventListener('click', () => {
       state.tab = 'clients';
       state.editing.clientId = client.id;
@@ -247,7 +246,7 @@ async function renderProjectDetail(app, project) {
     pBookings.length ? el('table', {},
       el('tr', {}, ...['Artist','Start','End','Status','Estimate','Deliverables'].map(h => el('th', {}, h))),
       ...pBookings.map(b => el('tr', {},
-        el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => openBookingEditModal(b) },
+        el('td', { class: 'cell-link', onclick: () => openBookingEditModal(b) },
           resById[b.resource_id]?.name || '—'),
         el('td', {}, new Date(b.starts_at).toLocaleString()),
         el('td', {}, new Date(b.ends_at).toLocaleString()),
@@ -266,7 +265,7 @@ async function renderProjectDetail(app, project) {
     pInvoices.length ? el('table', {},
       el('tr', {}, ...['Number','Issued','Due','Total','Status'].map(h => el('th', {}, h))),
       ...pInvoices.map(inv => el('tr', {},
-        el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => {
+        el('td', { class: 'cell-link', onclick: () => {
           state.tab = 'invoices';
           state.editing.invoiceId = inv.id;
           rerender();

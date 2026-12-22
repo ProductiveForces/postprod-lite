@@ -119,7 +119,7 @@ async function renderClients(app) {
   }
 
   const renderRow = (c) => el('tr', {},
-    el('td', { title: c.notes || '', style: 'cursor:pointer;color:#3b82f6;', onclick: () => openDetail(c) }, c.name),
+    el('td', { title: c.notes || '', class: 'cell-link', onclick: () => openDetail(c) }, c.name),
     el('td', {}, contactNameFor(c) || '—'),
     el('td', {}, c.billing_email || '—'),
     el('td', {}, c.phone || '—'),
@@ -153,9 +153,8 @@ async function renderClients(app) {
     tbody.innerHTML = '';
     const visible = applyFilter();
     if (visible.length === 0) {
-      tbody.append(el('tr', {}, el('td', { colspan: 6,
-        style: 'text-align:center;color:#9ca3af;font-style:italic;padding:12px;' },
-        `No clients match "${state.search.clients}".`)));
+      tbody.append(el('tr', {}, el('td', { colspan: 6, class: 'empty-row' },
+  `No clients match "${state.search.clients}".`)));
     } else {
       for (const c of visible) tbody.append(renderRow(c));
     }
@@ -271,7 +270,7 @@ async function renderClientDetail(app, client, primaryContact, openClientForm) {
         const invoiced  = pInvoices.reduce((s, i) => s + (i.total || 0), 0);
         return el('tr', {},
           el('td', {}, p.job_number || '—'),
-          el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => {
+          el('td', { class: 'cell-link', onclick: () => {
             state.tab = 'projects';
             state.editing.projectId = p.id;
             rerender();

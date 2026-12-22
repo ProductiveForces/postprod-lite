@@ -4,11 +4,12 @@
 // Booking constants & helpers
 // =========================================================================
 const BOOKING_STATUSES = [
+  { value: 'pencil',      label: 'Pencil' },
   { value: 'first_hold',  label: '1st Hold' },
   { value: 'second_hold', label: '2nd Hold' },
   { value: 'confirmed',   label: 'Confirmed' },
   { value: 'in_progress', label: 'In Progress' },
-  { value: 'done',        label: 'Done' }
+  { value: 'done',        label: 'Complete' }
 ];
 const DURATION_TYPES = [
   { value: 'quarter', label: 'Quarter day (2h)' },

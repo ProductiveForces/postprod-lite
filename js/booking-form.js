@@ -117,8 +117,8 @@ function openBookingForm(existing, prefill, data, opts = {}) {
 
     // Inline new client
     const newClientFields = el('div', {
-      id: 'b-new-client-fields', class: 'form-grid',
-      style: 'display:none;border:1px solid #e5e7eb;border-radius:4px;padding:12px;margin-top:8px;background:#fafafa;'
+      id: 'b-new-client-fields', class: 'form-grid panel-tint',
+      style: 'display:none;margin-top:8px;'
     });
     newClientFields.append(
       el('label', { class: 'full' }, el('span', {}, 'Company Name', el('span', { class: 'req' }, '*')),

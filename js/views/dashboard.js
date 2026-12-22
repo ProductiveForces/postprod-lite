@@ -31,16 +31,16 @@ async function renderDashboard(app) {
   const kpiStrip = el('section', {},
     el('h2', {}, 'At a Glance'),
     el('div', { class: 'kpi-row' },
-      el('div', { class: 'kpi-card' },
-        el('div', { class: 'kpi-label' }, 'Bookings This Month'),
-        el('div', { class: 'kpi-value' }, String(thisMonthBookings.length))
-      ),
-      el('div', { class: 'kpi-card' },
+      el('div', { class: 'kpi-card kpi-red' },
         el('div', { class: 'kpi-label' }, 'Unpaid Invoices'),
         el('div', { class: 'kpi-value' }, String(unpaidInvoices.length)),
         el('div', { class: 'kpi-sub' }, fmt(unpaidTotal) + ' outstanding')
       ),
-      el('div', { class: 'kpi-card' },
+      el('div', { class: 'kpi-card kpi-blue' },
+        el('div', { class: 'kpi-label' }, 'Bookings This Month'),
+        el('div', { class: 'kpi-value' }, String(thisMonthBookings.length))
+      ),
+      el('div', { class: 'kpi-card kpi-yellow' },
         el('div', { class: 'kpi-label' }, 'Invoiced This Month'),
         el('div', { class: 'kpi-value' }, fmt(invoicedThisMonth))
       )
@@ -76,7 +76,7 @@ async function renderDashboard(app) {
           el('tr', {}, ...['Artist','Project','Start','End','Status'].map(h => el('th', {}, h))),
           ...todayBookings.map(b => el('tr', {},
             el('td', {}, resById[b.resource_id]?.name || '—'),
-            el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => openBookingEditModal(b) },
+            el('td', { class: 'cell-link', onclick: () => openBookingEditModal(b) },
               bookingProjectLabel(b, projectById)),
             el('td', {}, fmtTimeShort(b.starts_at)),
             el('td', {}, fmtTimeShort(b.ends_at)),
@@ -95,14 +95,14 @@ async function renderDashboard(app) {
             .map(inv => {
               const isOverdue = inv.due_date && inv.due_date < todayYmd;
               return el('tr', {},
-                el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => {
+                el('td', { class: 'cell-link', onclick: () => {
                   state.tab = 'invoices';
                   state.editing.invoiceId = inv.id;
                   rerender();
                 }}, inv.invoice_number),
                 el('td', {}, clientById[inv.client_id]?.name || '—'),
                 el('td', {}, inv.project_id ? (projectById[inv.project_id]?.name || '—') : '—'),
-                el('td', { style: isOverdue ? 'color:#b91c1c;font-weight:600;' : '' },
+                el('td', { style: isOverdue ? 'color:var(--red-core);font-weight:600;' : '' },
                   inv.due_date || '—'),
                 el('td', {}, fmt(inv.balance_due)),
                 el('td', {}, inv.status.replace('_', ' '))
@@ -125,7 +125,7 @@ async function renderDashboard(app) {
           ...upcoming.map(inv => {
             const daysOut = Math.round((new Date(inv.due_date + 'T00:00:00') - todayStart) / 86400000);
             return el('tr', {},
-              el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => {
+              el('td', { class: 'cell-link', onclick: () => {
                 state.tab = 'invoices';
                 state.editing.invoiceId = inv.id;
                 rerender();
