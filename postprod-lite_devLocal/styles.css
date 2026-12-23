@@ -1,0 +1,729 @@
+/* =========================================================================
+   Post Prod Lite — v2.2.0 Bauhaus stylesheet
+   Tokens + typography + colour + grid synthesis.
+   ========================================================================= */
+
+/* ---------- 1. Tokens ---------- */
+:root {
+  /* Families — 4 columns each: Light / Mid / Core / Deep */
+  --red-light: #EED7CE;       --red-mid: #D87A72;      --red-core: #C8302A;      --red-deep: #6E1C18;
+  --yellow-light: #F3EAD0;    --yellow-mid: #C89620;   --yellow-core: #E8C018;   --yellow-deep: #6B530E;
+  --green-light: #D5E2D7;     --green-mid: #639A7D;    --green-core: #236B48;    --green-deep: #133B27;
+  --blue-light: #D5DCE4;      --blue-mid: #6278A8;     --blue-core: #1E3878;     --blue-deep: #112044;
+  --indigo-light: #D7D6DF;    --indigo-mid: #68668F;   --indigo-core: #252354;   --indigo-deep: #151430;
+  --violet-light: #E1D8E3;    --violet-mid: #946FA8;   --violet-core: #5E2D79;   --violet-deep: #341943;
+
+  /* Neutrals */
+  --banding: #ECE8DC;
+  --hairline: #C4C0B6;
+  --concrete: #8A8680;
+  --ink: #1A1A18;
+
+  /* Semantic roles */
+  --paper: #F5F2E8;
+  --bg: var(--paper);
+  --fg: var(--ink);
+  --surface: var(--paper);
+  --edge: var(--hairline);
+  --muted-ink: var(--concrete);
+  --accent: #C89620;
+  --accent-hover: var(--accent);
+  --danger: var(--red-core);
+  --danger-hover: var(--red-deep);
+  --focus: var(--blue-core);
+  --on-accent: #F5F2E8;
+
+  /* Booking status — Kandinsky palette (3 tokens per status) */
+  --status-first_hold-bg:   #F5E9B8;   --status-first_hold-accent:   #E8C018;   --status-first_hold-text:   #1A1A18;
+  --status-second_hold-bg:  #F2DFCE;   --status-second_hold-accent:  #D9621F;   --status-second_hold-text:  #6E2F0D;
+  --status-pencil-bg:       #E2E1EC;   --status-pencil-accent:       #252354;   --status-pencil-text:       #252354;
+  --status-confirmed-bg:    #1E3878;   --status-confirmed-accent:    #102048;   --status-confirmed-text:    #F5F2E8;
+  --status-in_progress-bg:  #236B48;   --status-in_progress-accent:  #123B27;   --status-in_progress-text:  #F5F2E8;
+  --status-done-bg:         #EAE6DC;   --status-done-accent:         #8A8680;   --status-done-text:         #4A4742;
+
+  /* Reserved — no status yet; tokens in place for future use */
+  --status-rescheduled-bg:  #ECE3F1;   --status-rescheduled-accent:  #5E2D79;   --status-rescheduled-text:  #5E2D79;
+  
+  /* Calendar chrome — pointer highlight (Bauhaus violet via alias) */
+  --calendar-accent: var(--violet-core);
+  
+  /* Calendar hover tints — 50% alpha of core over paper */
+  --calendar-hover-row:     rgba(232, 192, 24, 0.3);   /* yellow-core @ 50% */
+  --calendar-hover-pointer: rgba(94, 45, 121, 0.25);    /* violet-core @ 50% */
+
+  /* Status colours — invoice */
+  --status-draft:          var(--concrete);
+  --status-issued:         var(--yellow-core);
+  --status-partially_paid: var(--yellow-mid);
+  --status-paid:           var(--green-core);
+  --status-void:           var(--red-core);
+
+  /* Typography */
+  --font: 'DM Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  --font-display: var(--font);
+}
+
+/* ---------- 2. Reset + base ---------- */
+* { box-sizing: border-box; }
+
+body {
+  font-family: var(--font);
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+/* ---------- 3. Chrome ---------- */
+header {
+  background: var(--paper);
+  color: var(--fg);
+  padding: 12px 16px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  border-bottom: 2px solid var(--fg);
+}
+
+header h1 {
+  font-size: 16px;
+  margin: 0 12px 0 0;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+nav button {
+  background: transparent;
+  border: 1px solid var(--fg);
+  color: var(--fg);
+  padding: 6px 12px;
+  border-radius: 0;
+  cursor: pointer;
+  margin-right: 4px;
+  font-family: inherit;
+}
+nav button:hover { background: var(--yellow-core); }
+nav button.active {
+  background: var(--blue-core);
+  border-color: var(--blue-core);
+  color: var(--paper);
+}
+
+.ghost-label {
+  display: inline-block;
+  cursor: pointer;
+  padding: 5px 8px;
+  border: 1px solid var(--blue-core);
+  border-radius: 0;
+  color: var(--blue-core);
+  font: inherit;
+  background: transparent;
+}
+.ghost-label:hover { background: var(--yellow-core); }
+
+.spacer { flex: 1; }
+
+main {
+  padding: 16px;
+  max-width: 1400px;
+  margin: 0 auto;
+}
+
+section {
+  background: var(--paper);
+  border-radius: 0;
+  padding: 16px;
+  margin-bottom: 16px;
+  box-shadow: none;
+  border-top: 2px solid var(--fg);
+}
+
+h2 {
+  font-size: 17px;
+  margin: 0 0 12px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+h3 {
+  font-size: 13px;
+  margin: 12px 0 8px;
+  color: var(--muted-ink);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+/* ---------- 4. Forms ---------- */
+input, select, button, textarea {
+  font: inherit;
+  padding: 5px 8px;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--fg);
+}
+
+input:focus, select:focus, textarea:focus {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-color: var(--focus);
+}
+
+:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 4px;
+}
+
+button {
+  background: var(--blue-core);
+  color: var(--on-accent);
+  border: 1px solid var(--blue-core);
+  cursor: pointer;
+  border-radius: 0;
+}
+button:hover { background: var(--blue-deep); border-color: var(--blue-deep); }
+button.ghost { background: transparent; color: var(--blue-core); border-color: var(--blue-core); }
+button.ghost:hover { background: var(--paper); }
+button.danger { background: var(--red-core); border-color: var(--red-core); color: var(--on-accent); }
+button.danger:hover { background: var(--red-deep); border-color: var(--red-deep); }
+button:disabled { opacity: 0.55; cursor: not-allowed; }
+button.sm { padding: 3px 8px; font-size: 12px; }
+
+/* ---------- 5. Tables — Bayer/Moholy synthesis ---------- */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+th, td {
+  text-align: left;
+  padding: 8px 10px;
+  border: 0;                 /* no vertical, no horizontal between rows */
+}
+
+th {
+  font-weight: 400;          /* Bayer — weight flat */
+  letter-spacing: 0.05em;
+  color: var(--fg);
+  background: transparent;
+  border-bottom: 2px solid var(--fg);    /* heavy rule at header boundary */
+}
+
+table:not(.week-grid):not(.month-grid) tr:hover td { background: var(--yellow-core); }
+
+/* ---------- 6. Chips ---------- */
+.chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 0;
+  font-size: 11px;
+  background: var(--banding);
+  color: var(--fg);
+  font-weight: 500;
+  letter-spacing: 0.03em;
+}
+
+.chip.artist    { background: var(--blue-light);    color: var(--blue-deep); }
+.chip.room      { background: var(--yellow-light);  color: var(--yellow-deep); }
+.chip.equipment { background: var(--indigo-light);  color: var(--indigo-deep); }
+.chip.license   { background: var(--green-light);   color: var(--green-deep); }
+
+.chip.status-draft          { background: var(--status-draft);          color: var(--on-accent); }
+.chip.status-issued         { background: var(--status-issued);         color: var(--fg); }
+.chip.status-partially-paid { background: var(--status-partially_paid); color: var(--fg); }
+.chip.status-paid           { background: var(--status-paid);           color: var(--on-accent); }
+.chip.status-void           { background: var(--status-void);           color: var(--on-accent); }
+
+/* ---------- 7. Utility ---------- */
+.err { color: var(--red-core); font-size: 12px; min-height: 16px; }
+.muted { color: var(--muted-ink); font-size: 12px; }
+.empty { color: var(--concrete); font-style: italic; padding: 12px; text-align: center; }
+
+/* ---------- 8. Totals block ---------- */
+.totals {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 4px 16px;
+  max-width: 360px;
+  margin-left: auto;
+}
+
+.totals .total-row {
+  font-weight: 600;
+  border-top: 2px solid var(--fg);
+  padding-top: 4px;
+}
+
+.totals .balance-row {
+  font-weight: 600;
+  border-top: 2px solid var(--fg);
+  padding-top: 4px;
+  font-size: 15px;
+}
+
+/* ---------- 9. Line table ---------- */
+.line-table input { width: 100%; }
+.line-table td { padding: 3px; border: 0; }
+
+/* ---------- 10. Invoice head ---------- */
+.invoice-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.invoice-head h2 { margin: 0; }
+
+/* ---------- 11. Modal ---------- */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(26, 26, 24, 0.5);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 1000;
+  padding: 16px;
+}
+
+.modal {
+  background: var(--paper);
+  border-radius: 0;
+  padding: 20px;
+  width: 100%;
+  max-width: 560px;
+  max-height: 90vh;
+  overflow: auto;
+  border: 2px solid var(--fg);
+}
+.modal.modal-lg { max-width: 720px; }
+.modal h2 { margin: 0 0 16px; font-size: 16px; font-weight: 600; }
+
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+@media (max-width: 480px) { .form-grid { grid-template-columns: 1fr; } }
+
+.form-grid label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted-ink);
+}
+.form-grid label.full { grid-column: 1 / -1; }
+.form-grid input, .form-grid textarea { padding: 6px 8px; }
+.form-grid textarea { resize: vertical; min-height: 70px; font: inherit; }
+.form-grid .req { color: var(--red-core); margin-left: 2px; }
+
+.input-prefix {
+  display: flex;
+  align-items: stretch;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  overflow: hidden;
+  background: var(--paper);
+}
+.input-prefix span {
+  padding: 6px 10px;
+  background: var(--banding);
+  border-right: 1px solid var(--edge);
+  color: var(--muted-ink);
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+}
+.input-prefix input { border: none; border-radius: 0; flex: 1; min-width: 0; }
+.input-prefix input:focus { outline: none; }
+.input-prefix:focus-within { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+.modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.form-help { font-size: 11px; color: var(--muted-ink); margin-top: 2px; }
+
+/* ---------- 12. Row layout ---------- */
+.row {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.row > * { min-width: 0; }
+.row label {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--muted-ink);
+}
+
+/* ---------- 13. Search ---------- */
+.search-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+.search-input { flex: 1; max-width: 400px; min-width: 200px; }
+.search-count { color: var(--muted-ink); font-size: 12px; }
+
+/* ---------- 14. KPI ---------- */
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.kpi-card {
+  padding: 16px;
+  background: var(--banding);
+  border-radius: 0;
+  border: 1px solid var(--edge);
+}
+
+.kpi-label {
+  font-size: 11px;
+  color: var(--muted-ink);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.kpi-value {
+  font-size: 48px;
+  font-weight: 600;
+  color: inherit;
+  margin-top: 4px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.kpi-sub {
+  font-size: 12px;
+  color: var(--muted-ink);
+  margin-top: 4px;
+}
+
+/* KPI card colour variants */
+.kpi-card.kpi-red {
+  background: var(--red-core);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.kpi-card.kpi-red .kpi-label,
+.kpi-card.kpi-red .kpi-sub {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.kpi-card.kpi-yellow {
+  background: var(--yellow-core);
+  color: var(--yellow-light);
+  border-color: transparent;
+}
+.kpi-card.kpi-yellow .kpi-label,
+.kpi-card.kpi-yellow .kpi-sub {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+.kpi-card.kpi-blue {
+  background: var(--blue-core);
+  color: var(--on-accent);
+  border-color: transparent;
+}
+.kpi-card.kpi-blue .kpi-label,
+.kpi-card.kpi-blue .kpi-sub {
+  color: rgba(255, 255, 255, 0.82);
+}
+
+/* ---------- 15. Schedule ---------- */
+.sched-toolbar {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-bottom: 12px;
+  flex-wrap: wrap;
+}
+
+.sched-view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  overflow: hidden;
+}
+.sched-view-toggle button {
+  border: none;
+  border-radius: 0;
+  background: var(--paper);
+  color: var(--fg);
+  padding: 5px 12px;
+}
+.sched-view-toggle button.active {
+  background: var(--blue-core);
+  color: var(--on-accent);
+}
+
+.sched-nav { display: inline-flex; gap: 4px; align-items: center; }
+.sched-date-display { font-weight: 600; min-width: 220px; text-align: center; }
+
+/* Week view */
+.week-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.week-grid th {
+  background: var(--paper);
+  border: 0;
+  border-bottom: 2px solid var(--fg);
+  padding: 6px;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+}
+.week-grid th.week-day { text-align: center; cursor: pointer; }
+.week-grid th.week-day:hover { background: var(--calendar-hover-pointer); color: var(--ink); }
+.week-grid th.week-today { background: var(--yellow-core); color: var(--ink); }
+
+.week-grid td { border: 0; vertical-align: top; padding: 4px; }
+.week-grid td.week-resource {
+  background: var(--banding);
+  font-weight: 500;
+  width: 120px;
+  font-size: 12px;
+}
+.week-grid td.week-cell { cursor: pointer; height: 180px; }
+.week-grid td.week-cell:hover { background: var(--calendar-hover-pointer); }   /* pointer = violet */
+.week-grid tr:hover td { background: var(--calendar-hover-row); }
+.week-grid tr:hover td.week-cell:hover { background: var(--calendar-hover-pointer); }
+
+.week-booking {
+  padding: 4px 6px;
+  margin-bottom: 4px;
+  border-radius: 0;
+  font-size: 11px;
+  background: var(--blue-core);
+  color: var(--on-accent);
+  cursor: pointer;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  line-height: 1.25;
+}
+.week-booking-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.week-booking-title { font-weight: 600; }
+
+.week-booking.status-first_hold  { background: var(--status-first_hold-bg);  color: var(--status-first_hold-text);  border-left: 3px solid var(--status-first_hold-accent); }
+.week-booking.status-second_hold { background: var(--status-second_hold-bg); color: var(--status-second_hold-text); border-left: 2px dashed var(--status-second_hold-accent); }
+.week-booking.status-pencil      { background: var(--status-pencil-bg);      color: var(--status-pencil-text);      border-left: 1px dotted var(--status-pencil-accent); }
+.week-booking.status-confirmed   { background: var(--status-confirmed-bg);   color: var(--status-confirmed-text);   border-left: 3px solid var(--status-confirmed-accent); }
+.week-booking.status-in_progress { background: var(--status-in_progress-bg); color: var(--status-in_progress-text); border-left: 3px solid var(--status-in_progress-accent); }
+.week-booking.status-done        { background: var(--status-done-bg);        color: var(--status-done-text);        border-left: 3px solid var(--status-done-accent); }
+
+/* Day view */
+.day-grid { overflow-x: auto; }
+.day-inner { min-width: 900px; }
+
+.day-header {
+  display: flex;
+  border-bottom: 2px solid var(--fg);
+}
+.day-header-res {
+  width: 120px;
+  padding: 6px;
+  background: var(--banding);
+  font-size: 12px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+.day-header-hours { flex: 1; display: flex; }
+.day-header-hour {
+  flex: 1;
+  padding: 6px 0 6px 4px;
+  font-size: 11px;
+  color: var(--muted-ink);
+  border-left: 1px solid var(--hairline);
+}
+
+.day-row {
+  display: flex;
+  border-bottom: 1px solid var(--hairline);
+}
+.day-row-res {
+  width: 120px;
+  padding: 6px;
+  background: var(--banding);
+  font-size: 12px;
+  font-weight: 500;
+  flex-shrink: 0;
+}
+.day-row-timeline {
+  flex: 1;
+  position: relative;
+  height: 120px;
+  cursor: pointer;
+}
+.day-hour-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--hairline);
+  pointer-events: none;
+}
+
+.day-booking {
+  position: absolute;
+  top: 6px;
+  bottom: 6px;
+  padding: 4px 8px;
+  border-radius: 0;
+  font-size: 11px;
+  cursor: pointer;
+  overflow: hidden;
+  background: var(--blue-core);
+  color: var(--on-accent);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  line-height: 1.25;
+}
+.day-booking-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.day-booking-title { font-weight: 600; }
+.day-booking-resources { font-size: 10px; opacity: 0.85; }
+
+.day-booking.status-first_hold  { background: var(--status-first_hold-bg);  color: var(--status-first_hold-text);  border-left: 3px solid var(--status-first_hold-accent); }
+.day-booking.status-second_hold { background: var(--status-second_hold-bg); color: var(--status-second_hold-text); border-left: 2px dashed var(--status-second_hold-accent); }
+.day-booking.status-pencil      { background: var(--status-pencil-bg);      color: var(--status-pencil-text);      border-left: 1px dotted var(--status-pencil-accent); }
+.day-booking.status-confirmed   { background: var(--status-confirmed-bg);   color: var(--status-confirmed-text);   border-left: 3px solid var(--status-confirmed-accent); }
+.day-booking.status-in_progress { background: var(--status-in_progress-bg); color: var(--status-in_progress-text); border-left: 3px solid var(--status-in_progress-accent); }
+.day-booking.status-done        { background: var(--status-done-bg);        color: var(--status-done-text);        border-left: 3px solid var(--status-done-accent); }
+
+/* Month view */
+.month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.month-grid th {
+  background: var(--paper);
+  border: 0;
+  border-bottom: 2px solid var(--fg);
+  padding: 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 400;
+  letter-spacing: 0.05em;
+}
+.month-grid td {
+  border: 0;
+  border-bottom: 1px solid var(--hairline);
+  vertical-align: top;
+  padding: 4px;
+  height: 100px;
+  cursor: pointer;
+}
+.month-grid td.month-cell:hover { background: var(--calendar-hover-pointer); color: var(--ink); }
+.month-grid tr:hover td { background: var(--calendar-hover-row); }
+.month-grid tr:hover td.month-cell:hover { background: var(--calendar-hover-pointer); color: var(--ink); }
+.month-grid tr:hover td.month-today { background: var(--yellow-core); color: var(--ink); }
+.month-grid td.month-other { background: var(--banding); color: var(--concrete); }
+.month-grid td.month-today { background: var(--yellow-core); color: var(--ink); }
+
+.month-day-num {
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+
+.month-booking {
+  font-size: 10px;
+  padding: 2px 4px;
+  margin-bottom: 2px;
+  border-radius: 0;
+  background: var(--blue-core);
+  color: var(--on-accent);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.month-booking.status-first_hold  { background: var(--status-first_hold-bg);  color: var(--status-first_hold-text);  border-left: 2px solid var(--status-first_hold-accent); }
+.month-booking.status-second_hold { background: var(--status-second_hold-bg); color: var(--status-second_hold-text); border-left: 2px dashed var(--status-second_hold-accent); }
+.month-booking.status-pencil      { background: var(--status-pencil-bg);      color: var(--status-pencil-text);      border-left: 1px dotted var(--status-pencil-accent); }
+.month-booking.status-confirmed   { background: var(--status-confirmed-bg);   color: var(--status-confirmed-text);   border-left: 2px solid var(--status-confirmed-accent); }
+.month-booking.status-in_progress { background: var(--status-in_progress-bg); color: var(--status-in_progress-text); border-left: 2px solid var(--status-in_progress-accent); }
+.month-booking.status-done        { background: var(--status-done-bg);        color: var(--status-done-text);        border-left: 2px solid var(--status-done-accent); }
+
+.month-more {
+  font-size: 10px;
+  color: var(--muted-ink);
+  font-style: italic;
+  padding-left: 2px;
+}
+
+.month-grid td.month-today .month-more {
+  color: var(--ink);
+}
+
+
+/* ---------- 16. Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- 17. Inline-extraction classes ---------- */
+.cell-link {
+  cursor: pointer;
+  color: var(--blue-core);
+}
+.cell-link:hover { text-decoration: underline; }
+
+.text-danger {
+  color: var(--red-core);
+  font-weight: 600;
+}
+
+.text-muted {
+  color: var(--concrete);
+}
+
+.empty-row {
+  text-align: center;
+  color: var(--concrete);
+  font-style: italic;
+  padding: 12px;
+}
+
+.panel-tint {
+  background: var(--banding);
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 12px;
+}
+
+.btn-row {
+  display: flex;
+  gap: 6px;
+}
+
+.feed-row {
+  border: 1px solid var(--edge);
+  border-radius: 0;
+  padding: 12px;
+  margin-bottom: 8px;
+  background: var(--paper);
+}
+.feed-row.revoked {
+  opacity: 0.5;
+  background: var(--banding);
+}
