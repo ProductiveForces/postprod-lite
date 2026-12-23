@@ -8,6 +8,10 @@
 
   const { data: { session } } = await sb.auth.getSession();
   if (!session) {
+    const nav = document.getElementById('nav');
+    if (nav) nav.style.display = 'none';
+    const signoutBtn = document.getElementById('btn-signout');
+    if (signoutBtn) signoutBtn.style.display = 'none';
     const app = document.getElementById('app');
     app.innerHTML = '';
     const card = el('section', { style: 'max-width:360px;margin:60px auto;' },
@@ -40,6 +44,17 @@
     };
     return;
   }
+
+  const signoutBtn = document.getElementById('btn-signout');
+  if (signoutBtn) {
+    signoutBtn.onclick = async () => {
+      if (!confirm('Sign out? Any unsaved changes will be lost.')) return;
+      const { error } = await sb.auth.signOut();
+      if (error) { alert('Sign out failed: ' + error.message); return; }
+      location.reload();
+    };
+  }
+  
   await seed();
   rerender();
 })();
