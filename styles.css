@@ -40,6 +40,7 @@
   --status-confirmed-bg:    #1E3878;   --status-confirmed-accent:    #102048;   --status-confirmed-text:    #F5F2E8;
   --status-in_progress-bg:  #236B48;   --status-in_progress-accent:  #123B27;   --status-in_progress-text:  #F5F2E8;
   --status-done-bg:         #EAE6DC;   --status-done-accent:         #8A8680;   --status-done-text:         #4A4742;
+  --status-canceled-bg:     #F5DCDA;   --status-canceled-accent:     #C8302A;   --status-canceled-text:     #7A1B17;
 
   /* Reserved — no status yet; tokens in place for future use */
   --status-rescheduled-bg:  #ECE3F1;   --status-rescheduled-accent:  #5E2D79;   --status-rescheduled-text:  #5E2D79;
@@ -528,6 +529,7 @@ table:not(.week-grid):not(.month-grid) tr:hover td { background: var(--yellow-co
 .week-booking.status-confirmed   { background: var(--status-confirmed-bg);   color: var(--status-confirmed-text);   border-left: 3px solid var(--status-confirmed-accent); }
 .week-booking.status-in_progress { background: var(--status-in_progress-bg); color: var(--status-in_progress-text); border-left: 3px solid var(--status-in_progress-accent); }
 .week-booking.status-done        { background: var(--status-done-bg);        color: var(--status-done-text);        border-left: 3px solid var(--status-done-accent); }
+.week-booking.status-canceled    { background: var(--status-canceled-bg);    color: var(--status-canceled-text);    border-left: 3px solid var(--status-canceled-accent); text-decoration: line-through; }
 
 /* Day view */
 .day-grid { overflow-x: auto; }
@@ -607,6 +609,7 @@ table:not(.week-grid):not(.month-grid) tr:hover td { background: var(--yellow-co
 .day-booking.status-confirmed   { background: var(--status-confirmed-bg);   color: var(--status-confirmed-text);   border-left: 3px solid var(--status-confirmed-accent); }
 .day-booking.status-in_progress { background: var(--status-in_progress-bg); color: var(--status-in_progress-text); border-left: 3px solid var(--status-in_progress-accent); }
 .day-booking.status-done        { background: var(--status-done-bg);        color: var(--status-done-text);        border-left: 3px solid var(--status-done-accent); }
+.day-booking.status-canceled    { background: var(--status-canceled-bg);    color: var(--status-canceled-text);    border-left: 3px solid var(--status-canceled-accent); text-decoration: line-through; }
 
 /* Month view */
 .month-grid { width: 100%; border-collapse: collapse; table-layout: fixed; }
@@ -659,6 +662,7 @@ table:not(.week-grid):not(.month-grid) tr:hover td { background: var(--yellow-co
 .month-booking.status-confirmed   { background: var(--status-confirmed-bg);   color: var(--status-confirmed-text);   border-left: 2px solid var(--status-confirmed-accent); }
 .month-booking.status-in_progress { background: var(--status-in_progress-bg); color: var(--status-in_progress-text); border-left: 2px solid var(--status-in_progress-accent); }
 .month-booking.status-done        { background: var(--status-done-bg);        color: var(--status-done-text);        border-left: 2px solid var(--status-done-accent); }
+.month-booking.status-canceled    { background: var(--status-canceled-bg);    color: var(--status-canceled-text);    border-left: 2px solid var(--status-canceled-accent); text-decoration: line-through; }
 
 .month-more {
   font-size: 10px;

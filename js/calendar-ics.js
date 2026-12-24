@@ -10,7 +10,8 @@ const STATUS_MAP = {
   pencil:      'TENTATIVE',
   confirmed:   'CONFIRMED',
   in_progress: 'CONFIRMED',
-  done:        'CONFIRMED'
+  done:        'CONFIRMED',
+  canceled:    'CANCELLED'
 };
 
 function icsEscape(s) {

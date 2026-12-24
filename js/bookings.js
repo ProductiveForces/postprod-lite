@@ -9,7 +9,8 @@ const BOOKING_STATUSES = [
   { value: 'second_hold', label: '2nd Hold' },
   { value: 'confirmed',   label: 'Confirmed' },
   { value: 'in_progress', label: 'In Progress' },
-  { value: 'done',        label: 'Complete' }
+  { value: 'done',        label: 'Complete' },
+  { value: 'canceled',    label: 'Canceled' }
 ];
 const DURATION_TYPES = [
   { value: 'quarter', label: 'Quarter day (2h)' },

@@ -20,7 +20,7 @@ async function renderDashboard(app) {
   const todayStart = new Date(todayYmd + 'T00:00:00');
 
   const thisMonthBookings = bookings.filter(b =>
-    ymdLocal(b.starts_at).slice(0, 7) === thisMonth);
+    ymdLocal(b.starts_at).slice(0, 7) === thisMonth && b.status !== 'canceled');
   const unpaidInvoices = invoiceRows.filter(inv =>
     inv.status === 'issued' || inv.status === 'partially_paid');
   const unpaidTotal = unpaidInvoices.reduce((s, inv) => s + (inv.balance_due || 0), 0);

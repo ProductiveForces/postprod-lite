@@ -81,7 +81,8 @@ async function renderProjects(app) {
   const allRows = projects.map(p => {
     const pBookings = bookings.filter(b => b.project_id === p.id);
     const pInvoices = invoices.filter(i => i.project_id === p.id);
-    const estimated = pBookings.reduce((s, b) => s + bookingEstimatedTotal(b), 0);
+    const estimated = pBookings.reduce((s, b) =>
+      s + (b.status === 'canceled' ? 0 : bookingEstimatedTotal(b)), 0);
     const invoiced  = pInvoices.reduce((s, i) => s + (i.total || 0), 0);
     return { project: p, bookingCount: pBookings.length, invoiceCount: pInvoices.length, estimated, invoiced };
   }).sort((a, b) => (b.project.job_number || '').localeCompare(a.project.job_number || ''));
@@ -194,7 +195,8 @@ async function renderProjectDetail(app, project) {
   const pInvoices = invoices.filter(i => i.project_id === project.id)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 
-  const estimated = pBookings.reduce((s, b) => s + bookingEstimatedTotal(b), 0);
+  const estimated = pBookings.reduce((s, b) =>
+    s + (b.status === 'canceled' ? 0 : bookingEstimatedTotal(b)), 0);
   const invoiced  = pInvoices.reduce((s, i) => s + (i.total || 0), 0);
 
   const addBookingBtn = el('button', { onclick: async () => {

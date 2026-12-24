@@ -6,7 +6,8 @@
 const state = {
   tab: 'dashboard',
   editing: {},
-  search: { clients: '', projects: '', invoices: '' }
+  search: { clients: '', projects: '', invoices: '' },
+  clientsShowArchived: false
 };
 const scheduleView = {
   view: 'week',
@@ -59,7 +60,19 @@ function openModal(title, buildForm, onSubmit, opts = {}) {
   const escHandler = e => { if (e.key === 'Escape') close(); };
   document.addEventListener('keydown', escHandler);
   overlay.addEventListener('click', e => { if (e.target === overlay) close(); });
-  dialog.append(el('div', { class: 'modal-actions' },
+  const actions = el('div', { class: 'modal-actions' });
+  if (opts.deleteAction) {
+    actions.append(el('button', {
+      class: 'danger',
+      onclick: async () => {
+        const ok = await opts.deleteAction.onClick();
+        if (ok === false) return;
+        close();
+        rerender();
+      }
+    }, opts.deleteAction.label || 'Delete'));
+  }
+  actions.append(
     el('button', { class: 'ghost', onclick: close }, 'Cancel'),
     el('button', { onclick: async () => {
       const result = await onSubmit();
@@ -67,7 +80,8 @@ function openModal(title, buildForm, onSubmit, opts = {}) {
       close();
       rerender();
     }}, 'Save')
-  ));
+  );
+  dialog.append(actions);
   overlay.append(dialog);
   document.body.append(overlay);
   setTimeout(() => dialog.querySelector('input, textarea, select')?.focus(), 50);

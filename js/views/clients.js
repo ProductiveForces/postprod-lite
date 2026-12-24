@@ -1,8 +1,37 @@
 // =========================================================================
 // 12. Clients + Client Detail
 // =========================================================================
+async function archiveClient(client, bookings) {
+  const now = new Date().toISOString();
+  const futureBookings = bookings.filter(b =>
+    b.client_id === client.id && b.starts_at > now && !['done', 'canceled'].includes(b.status)
+  );
+  const msg = futureBookings.length
+    ? `Archive ${client.name}? ${futureBookings.length} future booking${futureBookings.length === 1 ? '' : 's'} will be marked as canceled.`
+    : `Archive ${client.name}?`;
+  if (!confirm(msg)) return false;
+  await put('clients', { ...client, archived: true });
+  for (const b of futureBookings) {
+    await put('bookings', { ...b, status: 'canceled' });
+  }
+  return true;
+}
+
+async function unarchiveClient(client) {
+  if (!confirm(`Unarchive ${client.name}?`)) return false;
+  await put('clients', { ...client, archived: false });
+  return true;
+}
+
 async function renderClients(app) {
-  const [clients, contacts] = await Promise.all([getAll('clients'), getAll('client_contacts')]);
+  const [clients, contacts, bookings, projects, invoices] = await Promise.all([
+    getAll('clients'), getAll('client_contacts'),
+    getAll('bookings'), getAll('projects'), getAll('invoices')
+  ]);
+  const clientHasDeps = (id) =>
+    bookings.some(b => b.client_id === id) ||
+    projects.some(p => p.client_id === id) ||
+    invoices.some(i => i.client_id === id);
   const primaryByClient = {};
   for (const ct of contacts) {
     if (ct.is_primary && ct.client_id) primaryByClient[ct.client_id] = ct;
@@ -127,19 +156,31 @@ async function renderClients(app) {
     el('td', {},
       el('button', { class: 'sm ghost', onclick: () => openDetail(c) }, 'View'),
       el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: () => openClientForm(c) }, 'Edit'),
-      el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
-        if (!confirm(`Delete ${c.name}?`)) return;
-        for (const ct of await getAll('client_contacts'))
-          if (ct.client_id === c.id) await del('client_contacts', ct.id);
-        await del('clients', c.id);
-        rerender();
-      }}, 'Delete'))
+      c.archived
+        ? el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: async () => {
+            if (!await unarchiveClient(c)) return;
+            rerender();
+          }}, 'Unarchive')
+        : el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: async () => {
+            if (!await archiveClient(c, bookings)) return;
+            rerender();
+          }}, 'Archive'),
+      !clientHasDeps(c.id)
+        ? el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+            if (!confirm(`Delete ${c.name}?`)) return;
+            for (const ct of await getAll('client_contacts'))
+              if (ct.client_id === c.id) await del('client_contacts', ct.id);
+            await del('clients', c.id);
+            rerender();
+          }}, 'Delete')
+        : null)
   );
 
   const applyFilter = () => {
+    let visible = state.clientsShowArchived ? clients : clients.filter(c => !c.archived);
     const q = state.search.clients.trim().toLowerCase();
-    if (!q) return clients;
-    return clients.filter(c => {
+    if (!q) return visible;
+    return visible.filter(c => {
       const contact = contactNameFor(c) || '';
       return [c.name, contact, c.billing_email, c.phone, c.notes]
         .some(v => (v || '').toLowerCase().includes(q));
@@ -169,6 +210,12 @@ async function renderClients(app) {
     oninput: e => { state.search.clients = e.target.value; updateTable(); }
   });
 
+  const archiveToggle = el('label', { style: 'display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;' },
+    el('input', { type: 'checkbox', checked: state.clientsShowArchived,
+      onchange: e => { state.clientsShowArchived = e.target.checked; updateTable(); }
+    }),
+    'Show archived'
+  );
   const searchRow = el('div', { class: 'search-row' },
     searchInput,
     el('button', { class: 'sm ghost', onclick: () => {
@@ -176,6 +223,7 @@ async function renderClients(app) {
       searchInput.value = '';
       updateTable();
     }}, 'Clear'),
+    archiveToggle,
     searchCount
   );
 
@@ -224,19 +272,34 @@ async function renderClientDetail(app, client, primaryContact, openClientForm) {
   }
   const workedWith = [...resourceMap.values()].sort((a, b) => b.count - a.count);
 
+  const hasDeps = bookings.some(b => b.client_id === client.id)
+               || clientProjects.length > 0
+               || invoices.some(i => i.client_id === client.id);
   const header = el('div', { style: 'display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;' },
     el('button', { class: 'ghost', onclick: () => { state.editing.clientId = null; rerender(); } }, '← Back to Clients'),
     el('h2', { style: 'margin:0;' }, client.name),
+    client.archived ? el('span', { class: 'chip' }, 'Archived') : null,
     el('div', { class: 'spacer' }),
     el('button', { onclick: () => openClientForm(client) }, 'Edit Client'),
-    el('button', { class: 'danger', onclick: async () => {
-      if (!confirm(`Delete ${client.name}?`)) return;
-      for (const ct of await getAll('client_contacts'))
-        if (ct.client_id === client.id) await del('client_contacts', ct.id);
-      await del('clients', client.id);
-      state.editing.clientId = null;
-      rerender();
-    }}, 'Delete Client')
+    client.archived
+      ? el('button', { class: 'ghost', onclick: async () => {
+          if (!await unarchiveClient(client)) return;
+          rerender();
+        }}, 'Unarchive')
+      : el('button', { class: 'ghost', onclick: async () => {
+          if (!await archiveClient(client, bookings)) return;
+          rerender();
+        }}, 'Archive'),
+    !hasDeps
+      ? el('button', { class: 'danger', onclick: async () => {
+          if (!confirm(`Delete ${client.name}?`)) return;
+          for (const ct of await getAll('client_contacts'))
+            if (ct.client_id === client.id) await del('client_contacts', ct.id);
+          await del('clients', client.id);
+          state.editing.clientId = null;
+          rerender();
+        }}, 'Delete Client')
+      : null
   );
 
   const infoCard = el('section', {},

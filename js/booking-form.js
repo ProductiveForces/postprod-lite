@@ -596,7 +596,27 @@ function openBookingForm(existing, prefill, data, opts = {}) {
     } catch (e) {
       errBox.textContent = e.message; return false;
     }
-  }, { wide: true });
+    }, {
+    wide: true,
+    deleteAction: isEdit ? {
+      label: 'Delete',
+      onClick: async () => {
+        const invoices = await getAll('invoices');
+        const linked = invoices.filter(i => i.booking_id === b.id);
+        const extra = linked.length
+          ? `\n\n${linked.length} invoice${linked.length === 1 ? '' : 's'} will lose their booking link (the invoices themselves are kept).`
+          : '';
+        if (!confirm(`Delete this booking?${extra}`)) return false;
+        try {
+          await del('bookings', b.id);
+          return true;
+        } catch (e) {
+          alert('Delete failed: ' + e.message);
+          return false;
+        }
+      }
+    } : undefined
+  });
 }
 
 // =========================================================================
