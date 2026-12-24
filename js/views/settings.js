@@ -51,6 +51,51 @@ async function renderSettings(app) {
     el('p', { class: 'muted' }, 'Changes save automatically. Stored in Supabase settings/"studio".')
   ));
 
+    // ---- Account ----
+  const { data: authUser } = await sb.auth.getUser();
+  const userEmail = authUser?.user?.email || '';
+
+  app.append(el('section', {},
+    el('h2', {}, 'Account'),
+    el('p', { class: 'muted' }, `Signed in as ${userEmail}`),
+    el('h3', {}, 'Change password'),
+    el('div', { class: 'row' },
+      el('label', {}, 'New password',
+        el('input', { id: 'acct-pw-new', type: 'password', autocomplete: 'new-password' })),
+      el('label', {}, 'Confirm password',
+        el('input', { id: 'acct-pw-confirm', type: 'password', autocomplete: 'new-password' }))
+    ),
+    el('div', { class: 'row' },
+      el('button', { onclick: async () => {
+        const pw = document.getElementById('acct-pw-new').value;
+        const confirm = document.getElementById('acct-pw-confirm').value;
+        if (!pw) { alert('Password is required.'); return; }
+        if (pw !== confirm) { alert('Passwords do not match.'); return; }
+        if (pw.length < 6) { alert('Password must be at least 6 characters.'); return; }
+        const { error } = await sb.auth.updateUser({ password: pw });
+        if (error) { alert('Error: ' + error.message); return; }
+        alert('Password updated.');
+        document.getElementById('acct-pw-new').value = '';
+        document.getElementById('acct-pw-confirm').value = '';
+      }}, 'Update password')
+    ),
+    el('h3', {}, 'Change email'),
+    el('div', { class: 'row' },
+      el('label', {}, 'New email',
+        el('input', { id: 'acct-email-new', type: 'email', placeholder: userEmail }))
+    ),
+    el('div', { class: 'row' },
+      el('button', { onclick: async () => {
+        const email = document.getElementById('acct-email-new').value.trim();
+        if (!email) { alert('Email is required.'); return; }
+        const { error } = await sb.auth.updateUser({ email });
+        if (error) { alert('Error: ' + error.message); return; }
+        alert('Confirmation email sent. Click the link in that email to complete the change.');
+        document.getElementById('acct-email-new').value = '';
+      }}, 'Update email')
+    )
+  ));
+
   // ---- Calendar Feeds ----
   const feeds = await ensureFeeds();
   const resources = await getAll('resources');
@@ -148,11 +193,34 @@ async function renderSettings(app) {
             const file = e.target.files[0]; if (!file) return;
             const data = JSON.parse(await file.text());
             if (!confirm('Import will merge into the current database. Continue?')) return;
+            let succeeded = 0;
+            const failures = [];
             for (const s of STORES) {
               if (!Array.isArray(data[s])) continue;
-              for (const row of data[s]) await put(s, row);
+              for (const row of data[s]) {
+                try {
+                  await put(s, row);
+                  succeeded++;
+                } catch (err) {
+                  failures.push({ table: s, id: row.id || '(no id)', message: err.message || String(err) });
+                }
+              }
             }
             e.target.value = '';
+            if (failures.length === 0) {
+              alert(`Import succeeded — ${succeeded} row${succeeded === 1 ? '' : 's'} processed.`);
+            } else {
+              const byTable = {};
+              for (const f of failures) byTable[f.table] = (byTable[f.table] || 0) + 1;
+              const lines = Object.entries(byTable).map(([t, n]) => `  ${t}: ${n}`);
+              alert(
+                `Import finished with issues.\n\n` +
+                `Succeeded: ${succeeded}\n` +
+                `Failed: ${failures.length}\n\n` +
+                `Failed by table:\n${lines.join('\n')}\n\n` +
+                `First failure: ${failures[0].table} / ${failures[0].id}\n${failures[0].message}`
+              );
+            }
             rerender();
           }}))
     )

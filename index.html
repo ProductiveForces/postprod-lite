@@ -3,7 +3,7 @@
 <link rel="icon" href="data:,">
 <head>
 <meta charset="utf-8">
-<title>PostProd Lite Bauhaus</title>
+<title>PostProd Lite</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet"><link rel="stylesheet" href="./styles.css">
@@ -14,15 +14,19 @@
   <h1>PostProd Lite</h1>
   <nav id="nav"></nav>
   <div class="spacer"></div>
+  <span id="header-identity" class="muted"></span>
+  <button class="sm ghost" id="btn-signout">Sign out</button>
 </header>
 
 <main id="app"></main>
+<div id="app-version"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./config.js"></script>
 <script src="./js/supabase.js"></script>
 <script src="./js/utils.js"></script>
+<script src="./js/version.js"></script>
 <script src="./js/pricing.js"></script>
 <script src="./js/bookings.js"></script>
 <script src="./js/settings.js"></script>

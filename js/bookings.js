@@ -41,18 +41,43 @@ function bookingStatusLabel(val) {
 function rangesOverlap(aS, aE, bS, bE) {
   return Date.parse(aS) < Date.parse(bE) && Date.parse(bS) < Date.parse(aE);
 }
+
+// Conflict types — resources that cannot be double-booked. Licenses are shareable.
+const CONFLICT_TYPES = ['artist', 'room', 'equipment'];
+
 async function createBooking(b) {
   const excludeId = b.id || null;
   if (BOOKING_BLOCKING.includes(b.status)) {
-    const existing = await getAll('bookings');
-    const conflict = existing.find(e =>
-      e.id !== excludeId &&
-      e.resource_id === b.resource_id &&
-      BOOKING_BLOCKING.includes(e.status) &&
-      rangesOverlap(e.starts_at, e.ends_at, b.starts_at, b.ends_at)
+    const [existing, resources] = await Promise.all([
+      getAll('bookings'), getAll('resources')
+    ]);
+    const resById = Object.fromEntries(resources.map(r => [r.id, r]));
+
+    const newIds = new Set(
+      [b.resource_id, ...(b.additional_resource_ids || [])].filter(Boolean)
     );
-    if (conflict) {
-      throw new Error(`That artist is already ${bookingStatusLabel(conflict.status)} for this time.`);
+    const newConflictIds = [...newIds].filter(id => {
+      const r = resById[id];
+      return r && CONFLICT_TYPES.includes(r.type);
+    });
+
+    for (const e of existing) {
+      if (e.id === excludeId) continue;
+      if (!BOOKING_BLOCKING.includes(e.status)) continue;
+      if (!rangesOverlap(e.starts_at, e.ends_at, b.starts_at, b.ends_at)) continue;
+
+      const existingIds = new Set(
+        [e.resource_id, ...(e.additional_resource_ids || [])].filter(Boolean)
+      );
+
+      for (const id of newConflictIds) {
+        if (existingIds.has(id)) {
+          const r = resById[id];
+          throw new Error(
+            `${r?.name || 'That resource'} is already ${bookingStatusLabel(e.status)} for this time.`
+          );
+        }
+      }
     }
   }
   const row = { id: uuidv7(), created_at: new Date().toISOString(), ...b };
