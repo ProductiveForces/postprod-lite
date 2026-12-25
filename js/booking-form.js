@@ -24,7 +24,7 @@ function openBookingForm(existing, prefill, data, opts = {}) {
   const prefillHour = prefill?.start_hour ?? null;
 
   let startDefault = b.starts_at ? new Date(b.starts_at) : null;
-  const initialDuration = bookingDurationType(b) || 'half';
+  const initialDuration = bookingDurationType(b) || 'full';
   const initialQuantity = bookingDurationQuantity(b);
   if (!startDefault && prefillDate) {
     startDefault = new Date(prefillDate + 'T00:00:00');
