@@ -62,22 +62,23 @@ function buildInvoicePDF(inv, client, project, lines, payments, totals, studio) 
   doc.setDrawColor(220);
   doc.line(M, y, pageW - M, y);
   y += 14;
+  const effectiveClient = inv.client_snapshot || client || {};
   doc.setFontSize(8);
   doc.setTextColor(120);
   doc.text('BILL TO', M, y); y += 13;
   doc.setFont('helvetica', 'bold');
   doc.setFontSize(11);
   doc.setTextColor(30);
-  doc.text(client?.name || '—', M, y); y += 13;
+  doc.text(effectiveClient.name || '—', M, y); y += 13;
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(9);
   doc.setTextColor(80);
-  if (client?.billing_email) { doc.text(client.billing_email, M, y); y += 11; }
-  if (client?.phone)         { doc.text(client.phone, M, y); y += 11; }
-  if (client?.billing_address) {
-    const addr = typeof client.billing_address === 'string'
-      ? client.billing_address
-      : (client.billing_address.street || '');
+  if (effectiveClient.billing_email) { doc.text(effectiveClient.billing_email, M, y); y += 11; }
+  if (effectiveClient.phone)         { doc.text(effectiveClient.phone, M, y); y += 11; }
+  if (effectiveClient.billing_address) {
+    const addr = typeof effectiveClient.billing_address === 'string'
+      ? effectiveClient.billing_address
+      : (effectiveClient.billing_address.street || '');
     for (const l of addr.split('\n')) { doc.text(l, M, y); y += 11; }
   }
   if (project) {

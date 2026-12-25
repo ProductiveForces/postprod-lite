@@ -1,6 +1,29 @@
 // =========================================================================
 // 14. Projects — list view
 // =========================================================================
+async function archiveProject(project, bookings) {
+  const now = new Date().toISOString();
+  const futureBookings = bookings.filter(b =>
+    b.project_id === project.id && b.starts_at > now &&
+    !['done', 'canceled'].includes(b.status)
+  );
+  const msg = futureBookings.length
+    ? `Archive ${project.name}? ${futureBookings.length} future booking${futureBookings.length === 1 ? '' : 's'} will be marked as canceled.`
+    : `Archive ${project.name}?`;
+  if (!confirm(msg)) return false;
+  await put('projects', { ...project, archived: true });
+  for (const b of futureBookings) {
+    await put('bookings', { ...b, status: 'canceled' });
+  }
+  return true;
+}
+
+async function unarchiveProject(project) {
+  if (!confirm(`Unarchive ${project.name}?`)) return false;
+  await put('projects', { ...project, archived: false });
+  return true;
+}
+
 async function renderProjects(app) {
   const [projects, clients, bookings, invoices] = await Promise.all([
     getAll('projects'), getAll('clients'), getAll('bookings'), getAll('invoices')
@@ -110,24 +133,31 @@ async function renderProjects(app) {
     el('td', {},
       el('button', { class: 'sm ghost', onclick: () => openDetail(r.project) }, 'View'),
       el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: () => openProjectForm(r.project) }, 'Edit'),
-      el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
-        const msg = (r.bookingCount > 0 || r.invoiceCount > 0)
-          ? `Delete project "${r.project.name}"? It has ${r.bookingCount} booking(s) and ${r.invoiceCount} invoice(s). Those records will be kept but unlinked from the project.`
-          : `Delete project "${r.project.name}"?`;
-        if (!confirm(msg)) return;
-        for (const b of bookings.filter(x => x.project_id === r.project.id))
-          await put('bookings', { ...b, project_id: null });
-        for (const inv of invoices.filter(x => x.project_id === r.project.id))
-          await put('invoices', { ...inv, project_id: null });
-        await del('projects', r.project.id);
-        rerender();
-      }}, 'Delete'))
+      r.project.archived
+        ? el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: async () => {
+            if (!await unarchiveProject(r.project)) return;
+            rerender();
+          }}, 'Unarchive')
+        : el('button', { class: 'sm ghost', style: 'margin-left:4px', onclick: async () => {
+            if (!await archiveProject(r.project, bookings)) return;
+            rerender();
+          }}, 'Archive'),
+      (r.bookingCount === 0 && r.invoiceCount === 0)
+        ? el('button', { class: 'sm danger', style: 'margin-left:4px', onclick: async () => {
+            if (!confirm(`Delete project "${r.project.name}"?`)) return;
+            await del('projects', r.project.id);
+            rerender();
+          }}, 'Delete')
+        : null)
   );
 
   const applyFilter = () => {
+    let visible = state.projectsShowArchived
+      ? allRows
+      : allRows.filter(r => !r.project.archived);
     const q = state.search.projects.trim().toLowerCase();
-    if (!q) return allRows;
-    return allRows.filter(r => {
+    if (!q) return visible;
+    return visible.filter(r => {
       const client = clientById[r.project.client_id];
       return [r.project.job_number, r.project.name, client?.name]
         .some(v => (v || '').toLowerCase().includes(q));
@@ -158,6 +188,12 @@ async function renderProjects(app) {
     oninput: e => { state.search.projects = e.target.value; updateTable(); }
   });
 
+  const archiveToggle = el('label', { style: 'display:flex;align-items:center;gap:4px;font-size:12px;cursor:pointer;' },
+    el('input', { type: 'checkbox', checked: state.projectsShowArchived,
+      onchange: e => { state.projectsShowArchived = e.target.checked; updateTable(); }
+    }),
+    'Show archived'
+  );
   const searchRow = el('div', { class: 'search-row' },
     searchInput,
     el('button', { class: 'sm ghost', onclick: () => {
@@ -165,6 +201,7 @@ async function renderProjects(app) {
       searchInput.value = '';
       updateTable();
     }}, 'Clear'),
+    archiveToggle,
     searchCount
   );
 
@@ -212,10 +249,29 @@ async function renderProjectDetail(app, project) {
     });
   }}, '+ Add Booking');
 
+  const projectHasDeps = pBookings.length > 0 || pInvoices.length > 0;
   const header = el('div', { style: 'display:flex;align-items:center;gap:12px;margin-bottom:12px;flex-wrap:wrap;' },
     el('button', { class: 'ghost', onclick: () => { state.editing.projectId = null; rerender(); } }, '← Back to Projects'),
     el('h2', { style: 'margin:0;' }, `${project.job_number || ''} — ${project.name}`),
+    project.archived ? el('span', { class: 'chip' }, 'Archived') : null,
     el('div', { class: 'spacer' }),
+    project.archived
+      ? el('button', { class: 'ghost', onclick: async () => {
+          if (!await unarchiveProject(project)) return;
+          rerender();
+        }}, 'Unarchive')
+      : el('button', { class: 'ghost', onclick: async () => {
+          if (!await archiveProject(project, bookings)) return;
+          rerender();
+        }}, 'Archive'),
+    !projectHasDeps
+      ? el('button', { class: 'danger', onclick: async () => {
+          if (!confirm(`Delete project "${project.name}"?`)) return;
+          await del('projects', project.id);
+          state.editing.projectId = null;
+          rerender();
+        }}, 'Delete')
+      : null,
     addBookingBtn
   );
 
@@ -243,25 +299,73 @@ async function renderProjectDetail(app, project) {
     )
   );
 
+  // Aggregate invoiced amounts per booking (ignores void; drafts count)
+  const bookingInvoiceTotals = new Map();
+  for (const inv of pInvoices) {
+    if (!inv.booking_id) continue;
+    if (inv.status === 'void') continue;
+    const entry = bookingInvoiceTotals.get(inv.booking_id) || { total: 0, invoices: [] };
+    entry.total += (inv.total || 0);
+    entry.invoices.push(inv);
+    bookingInvoiceTotals.set(inv.booking_id, entry);
+  }
+
+
   const bookingsCard = el('section', {},
     el('h3', { style: 'margin-top:0' }, `Bookings (${pBookings.length})`),
     pBookings.length ? el('table', {},
-      el('tr', {}, ...['Artist','Start','End','Status','Estimate','Deliverables'].map(h => el('th', {}, h))),
-      ...pBookings.map(b => el('tr', {},
-        el('td', { class: 'cell-link', onclick: () => openBookingEditModal(b) },
-          resById[b.resource_id]?.name || '—'),
-        el('td', {}, new Date(b.starts_at).toLocaleString()),
-        el('td', {}, new Date(b.ends_at).toLocaleString()),
-        el('td', {}, bookingStatusLabel(b.status)),
-        el('td', {}, fmt(bookingEstimatedTotal(b))),
-        el('td', { title: b.deliverables || '' },
-          b.deliverables
-            ? (b.deliverables.length > 40 ? b.deliverables.slice(0, 40) + '…' : b.deliverables)
-            : '—')
-      ))
+      el('tr', {}, ...['Artist','Resources','Start','Duration','Status','Estimate','Invoiced','Variance','Deliverables','Action'].map(h => el('th', {}, h))),
+      ...pBookings.map(b => {
+        const additionalNames = (b.additional_resource_ids || [])
+          .map(id => resById[id]?.name)
+          .filter(Boolean);
+        const additionalLabel = additionalNames.length ? additionalNames.join(', ') : '—';
+        const estimate = bookingEstimatedTotal(b);
+        const invInfo = bookingInvoiceTotals.get(b.id) || { total: 0, invoices: [] };
+        const hasInvoiced = invInfo.invoices.length > 0;
+        const isCanceled = b.status === 'canceled';
+        const variance = invInfo.total - estimate;
+        const hasDraft = invInfo.invoices.some(i => i.status === 'draft');
+        const varColor = variance >= 0
+          ? 'color:var(--green-core);font-weight:600;'
+          : 'color:var(--red-core);font-weight:600;';
+        const sortedInvs = [...invInfo.invoices].sort((a, c) =>
+          (c.created_at || '').localeCompare(a.created_at || ''));
+
+        return el('tr', {},
+          el('td', { class: 'cell-link', onclick: () => openBookingEditModal(b) },
+            resById[b.resource_id]?.name || '—'),
+          el('td', { title: additionalLabel },
+            additionalLabel.length > 30 ? additionalLabel.slice(0, 30) + '…' : additionalLabel),
+          el('td', {}, new Date(b.starts_at).toLocaleString()),
+          el('td', {}, durationDisplay(b)),
+          el('td', {}, bookingStatusLabel(b.status)),
+          el('td', {}, fmt(estimate)),
+          el('td', {
+            title: invInfo.invoices.map(i => `${i.invoice_number} (${i.status}) — ${fmt(i.total)}`).join('\n') || 'No invoices'
+          }, hasInvoiced ? fmt(invInfo.total) + (hasDraft ? ' (draft)' : '') : '—'),
+          el('td', { style: (hasInvoiced && !isCanceled) ? varColor : 'color:var(--concrete);' },
+            (hasInvoiced && !isCanceled)
+              ? (variance >= 0 ? '+' : '−') + fmt(Math.abs(variance))
+              : '—'),
+          el('td', { title: b.deliverables || '' },
+            b.deliverables
+              ? (b.deliverables.length > 40 ? b.deliverables.slice(0, 40) + '…' : b.deliverables)
+              : '—'),
+          el('td', {},
+            invInfo.invoices.length === 0
+              ? el('button', { class: 'sm', onclick: () => billBooking(b) }, 'Bill')
+              : el('button', { class: 'sm ghost', onclick: () => {
+                  state.tab = 'invoices';
+                  state.editing.invoiceId = sortedInvs[0].id;
+                  rerender();
+                }}, `View (${invInfo.invoices.length})`)
+          )
+        );
+      })
     ) : el('div', { class: 'empty' }, 'No bookings yet for this project. Click "+ Add Booking" to add one.')
   );
-
+  
   const invoicesCard = el('section', {},
     el('h3', { style: 'margin-top:0' }, `Invoices (${pInvoices.length})`),
     pInvoices.length ? el('table', {},

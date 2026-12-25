@@ -329,15 +329,16 @@ async function renderClientDetail(app, client, primaryContact, openClientForm) {
       ...clientProjects.map(p => {
         const pBookings = bookings.filter(b => b.project_id === p.id);
         const pInvoices = invoices.filter(i => i.project_id === p.id);
-        const estimated = pBookings.reduce((s, b) => s + bookingEstimatedTotal(b), 0);
+        const estimated = pBookings.reduce((s, b) =>
+          s + (b.status === 'canceled' ? 0 : bookingEstimatedTotal(b)), 0);
         const invoiced  = pInvoices.reduce((s, i) => s + (i.total || 0), 0);
         return el('tr', {},
           el('td', {}, p.job_number || '—'),
-          el('td', { class: 'cell-link', onclick: () => {
+          el('td', { style: 'cursor:pointer;color:#3b82f6;', onclick: () => {
             state.tab = 'projects';
             state.editing.projectId = p.id;
             rerender();
-          }}, p.name),
+          }}, p.name + (p.archived ? ' (archived)' : '')),
           el('td', {}, pBookings.length),
           el('td', {}, fmt(estimated)),
           el('td', {}, invoiced > 0 ? fmt(invoiced) : '—')

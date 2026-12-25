@@ -33,6 +33,20 @@ function bookingDurationQuantity(b) {
   return b?.duration_quantity ?? 1;
 }
 
+function durationDisplay(b) {
+  const type = b?.duration_type || null;
+  const qty  = b?.duration_quantity ?? 1;
+  const labels = {
+    quarter: 'Quarter day (2h)',
+    half:    'Half day (4h)',
+    full:    'Full day (8h)',
+    ten:     '10-hour day',
+    twelve:  '12-hour day'
+  };
+  const label = labels[type] || '—';
+  return qty > 1 ? `${label} × ${qty}` : label;
+}
+
 const BOOKING_BLOCKING = ['first_hold', 'confirmed', 'in_progress'];
 
 function bookingStatusLabel(val) {

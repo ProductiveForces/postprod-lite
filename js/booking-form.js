@@ -317,7 +317,8 @@ function openBookingForm(existing, prefill, data, opts = {}) {
     const refreshProjectDropdown = () => {
       const sel = document.getElementById('b-project-select');
       if (!sel) return;
-      const filtered = projects.filter(p => p.client_id === clientIdState);
+      const filtered = projects.filter(p => p.client_id === clientIdState &&
+      (!p.archived || p.id === projectIdState));
       sel.innerHTML = '';
       sel.append(el('option', { value: '' }, '— Select project —'));
       for (const p of filtered) {

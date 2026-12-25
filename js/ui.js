@@ -7,7 +7,8 @@ const state = {
   tab: 'dashboard',
   editing: {},
   search: { clients: '', projects: '', invoices: '' },
-  clientsShowArchived: false
+  clientsShowArchived: false,
+  projectsShowArchived: false
 };
 const scheduleView = {
   view: 'week',

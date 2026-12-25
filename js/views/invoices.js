@@ -174,6 +174,8 @@ async function renderInvoiceEditor(inv, ctx) {
   const { clientById, cards, items, taxes, taxById, projectById } = ctx;
   const lines = (await getAll('invoice_lines')).filter(l => l.invoice_id === inv.id)
     .sort((a,b) => a.sort_order - b.sort_order);
+  const booking = inv.booking_id ? await get('bookings', inv.booking_id) : null;
+  const bookingArtist = booking ? await get('resources', booking.resource_id) : null;
   const payments = (await getAll('invoice_payments')).filter(p => p.invoice_id === inv.id)
     .sort((a,b) => (a.paid_at || '').localeCompare(b.paid_at || ''));
   const studio = await getSettings();
@@ -209,12 +211,20 @@ async function renderInvoiceEditor(inv, ctx) {
       derivedStatus.replace('_',' ')),
     el('span', { class: 'muted' }, client?.name || ''),
     project ? el('span', { class: 'muted' }, `· ${project.job_number} ${project.name}`) : null,
+    booking ? el('span', { class: 'muted' },
+      `· For booking: ${new Date(booking.starts_at).toLocaleDateString()} — ${bookingArtist?.name || '—'}`) : null,
     el('div', { class: 'spacer' }),
     isDraft ? el('button', { onclick: async () => {
       if (!lines.length) { alert('Add at least one line before issuing.'); return; }
       if (!confirm('Issue this invoice? Lines and discounts will be locked.')) return;
       inv.status = 'issued';
       inv.issued_at = new Date().toISOString();
+      inv.client_snapshot = {
+        name:            client?.name            || null,
+        billing_email:   client?.billing_email   || null,
+        phone:           client?.phone           || null,
+        billing_address: client?.billing_address || null
+      };
       await put('invoices', inv);
       rerender();
     }}, 'Issue invoice') : null,
@@ -475,5 +485,96 @@ async function recalcAndStoreInvoice(inv, precomputed) {
     l.tax_amount      = p.tax;
     l.line_total      = p.total;
     await put('invoice_lines', l);
+  }
+}
+
+// =========================================================================
+// Bill a booking — creates a draft invoice from a booking's rate lines
+// =========================================================================
+async function billBooking(booking) {
+  if (!booking.client_id) {
+    alert('This booking has no client — cannot create an invoice.');
+    return;
+  }
+
+  const allInvoices = await getAll('invoices');
+  const linked = allInvoices.filter(i => i.booking_id === booking.id && i.status !== 'void');
+  const rates = Array.isArray(booking.rates) ? booking.rates : [];
+  const hasRates = rates.length > 0 || booking.service_fee > 0;
+
+  let msg = 'Create a draft invoice for this booking?';
+  if (linked.length) {
+    msg += `\n\n${linked.length} invoice${linked.length === 1 ? '' : 's'} already linked:\n` +
+           linked.map(i => `  • ${i.invoice_number} (${i.status}) — ${fmt(i.total)}`).join('\n');
+  }
+  if (!hasRates) {
+    msg += '\n\nThis booking has no rate lines — the invoice will start empty. Add lines manually.';
+  }
+  if (!confirm(msg)) return;
+
+  const inv = {
+    id: uuidv7(),
+    invoice_number: 'INV-' + new Date().getFullYear() + '-' +
+                    String(Date.now() % 1000000).padStart(6, '0'),
+    client_id: booking.client_id,
+    project_id: booking.project_id || null,
+    booking_id: booking.id,
+    status: 'draft',
+    issue_date: ymdLocal(new Date()),
+    due_date:   ymdLocal(new Date(Date.now() + 30 * 864e5)),
+    currency: 'USD',
+    subtotal: 0,
+    discount_type: booking.discount_type || null,
+    discount_value: booking.discount_value || null,
+    discount_total: 0, tax_total: 0, total: 0,
+    notes: '',
+    created_at: new Date().toISOString()
+  };
+
+  try {
+    await put('invoices', inv);
+
+    let sortOrder = 0;
+    for (const r of rates) {
+      await put('invoice_lines', {
+        id: uuidv7(),
+        invoice_id: inv.id,
+        rate_item_id: r.rate_item_id || null,
+        description: r.description,
+        unit: r.unit,
+        quantity: r.quantity,
+        unit_rate: r.unit_rate,
+        discount_type: r.discount_type || null,
+        discount_value: r.discount_value || null,
+        discount_amount: 0,
+        tax_rate: r.tax_rate || 0,
+        sort_order: sortOrder++,
+        created_at: new Date().toISOString()
+      });
+    }
+
+    if (booking.service_fee > 0) {
+      await put('invoice_lines', {
+        id: uuidv7(),
+        invoice_id: inv.id,
+        rate_item_id: null,
+        description: 'Service fee',
+        unit: 'fixed',
+        quantity: 1,
+        unit_rate: booking.service_fee,
+        discount_type: null, discount_value: null, discount_amount: 0,
+        tax_rate: 0, sort_order: sortOrder++,
+        created_at: new Date().toISOString()
+      });
+    }
+
+    await recalcAndStoreInvoice(inv);
+
+    state.tab = 'invoices';
+    state.editing.invoiceId = inv.id;
+    rerender();
+  } catch (e) {
+    console.error('billBooking failed:', e);
+    alert('Could not create invoice: ' + e.message);
   }
 }
